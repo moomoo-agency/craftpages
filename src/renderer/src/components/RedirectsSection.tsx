@@ -75,7 +75,8 @@ export default function RedirectsSection({
   const add = (): void => {
     setRows([...rows, { from: '/', to: '/', status: 301, id: nextId.current++ }])
     list.setQuery('')
-    list.setPage(Math.max(0, Math.ceil((rows.length + 1) / list.pageSize) - 1))
+    // Pages count from 1: the new row is on the last one.
+    list.setPage(Math.max(1, Math.ceil((rows.length + 1) / list.pageSize)))
   }
 
   return (

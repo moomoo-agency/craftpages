@@ -432,7 +432,7 @@ function indexOf(all: Page[], site: SiteSettings): { json: string; pages: number
     const prefix = `${site.blog.title}: `
     if (kind === 'archive' && title.startsWith(prefix)) title = title.slice(prefix.length)
     return {
-      u: urlOfPage(page.path),
+      u: urlOfPage(page.path, site),
       t: title,
       d: kind === 'archive' ? '' : clean(metaContent(page.document, 'name', 'description')),
       c: '',
@@ -681,7 +681,7 @@ export async function searchState(root: string): Promise<SearchState> {
     })
     return {
       path: page.path,
-      url: urlOfPage(page.path),
+      url: urlOfPage(page.path, site),
       title: titleOf(page, site.siteName),
       script: Boolean(loaderScript(page.document)),
       excluded: exclusion(page),

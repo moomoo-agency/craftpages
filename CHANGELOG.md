@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.2 (2026-11-09)
+
+- Sites published to a web host (FTP / SFTP) keep `.html` in the page addresses CraftPages
+  writes: the sitemap, site search results, language links and translated copies
+  (`/rooms.html`, not `/rooms`). Apache and nginx serve a page by its file name and often
+  don't find `/rooms`, so those links could lead to a 404. The search index is rebuilt with the
+  next publish, and so is the sitemap when it's kept automatically (otherwise SEO → Rebuild
+  sitemap). Sites on Cloudflare keep the shorter addresses.
+- SEO → Redirects: **Add redirect** shows the new row. In 1.5.0 and 1.5.1 it went to a page of
+  the list that doesn't exist, so the row was added but couldn't be seen or filled in.
+
 ## 1.5.1 (2026-11-09)
 
 - Cookie consent: the banner opens with Reject / Choose / Accept only. In 1.5.0 the category

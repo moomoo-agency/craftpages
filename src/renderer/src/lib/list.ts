@@ -44,8 +44,9 @@ export function useFilteredList<T>(
   }))
   // Another project in the same view: its own search and page.
   const state = saved.id === id ? saved : { id, ...(remembered.get(id) ?? { query: '', page: 1 }) }
+  // From the latest state, so two changes in one event (clear the search, then go to a page) both apply.
   const setState = (update: (s: typeof state) => typeof state): void =>
-    setSaved(() => update(state))
+    setSaved((prev) => update(prev.id === id ? prev : state))
   useEffect(() => {
     remembered.set(state.id, { query: state.query, page: state.page })
   }, [state.id, state.query, state.page])

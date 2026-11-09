@@ -137,7 +137,7 @@ export interface Analysis {
 
 /** The address an hreflang link should use for a page: absolute when the site's address is set. */
 export const alternateHref = (site: SiteSettings, path: string): string =>
-  (site.baseUrl || '') + urlOfPage(path)
+  (site.baseUrl || '') + urlOfPage(path, site)
 
 export async function htmlPages(root: string, site: SiteSettings): Promise<string[]> {
   return (await listFiles(root))
@@ -528,7 +528,7 @@ export function switcherLinks(analysis: Analysis, path: string): SwitcherLinks {
     const own =
       group?.pages[language.code] ?? (language.code === analysis.codeOf.get(path) ? path : null)
     const page = own ?? homeOf(analysis, language)
-    if (page) links.set(language.code, { url: urlOfPage(page), exact: Boolean(own) })
+    if (page) links.set(language.code, { url: urlOfPage(page, analysis.site), exact: Boolean(own) })
   }
   return links
 }

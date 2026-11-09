@@ -3,10 +3,16 @@ import type { SiteSettings } from '../shared/types'
 
 /** Site addresses ↔ files, the way static hosts serve them. */
 
-/** Site path of a page file: about/index.html → /about/, contact.html → /contact */
-export function urlOfPage(path: string): string {
+/**
+ * Site path of a page file: about/index.html → /about/, contact.html → /contact.
+ * With the site's settings, a site published to a web host keeps the extension
+ * (contact.html → /contact.html): Apache and nginx serve the file by its name, and
+ * don't find /contact unless the server is set up to.
+ */
+export function urlOfPage(path: string, site?: Pick<SiteSettings, 'deploy'>): string {
   if (path === 'index.html') return '/'
   if (path.endsWith('/index.html')) return '/' + path.slice(0, -'index.html'.length)
+  if (site?.deploy?.target === 'server') return '/' + path
   return '/' + path.replace(/\.html?$/, '')
 }
 

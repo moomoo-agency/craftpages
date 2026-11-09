@@ -385,7 +385,7 @@ function copyPage(
   const patches: Patch[] = []
   const fromDir = posix.dirname('/' + from)
   const toDir = posix.dirname('/' + to)
-  const ownUrl = urlOfPage(to)
+  const ownUrl = urlOfPage(to, site)
 
   const rewrite = (value: string): string => {
     const trimmed = value.trim()
@@ -400,7 +400,7 @@ function copyPage(
     let target: string
     if (other) {
       // Same style as the link had: "contatti.html" stays a file, "/chi-siamo/" an address.
-      target = /\.html?$/i.test(pathPart) ? '/' + other : urlOfPage(other)
+      target = /\.html?$/i.test(pathPart) ? '/' + other : urlOfPage(other, site)
     } else {
       const resolved = absolute
         ? trimmed.slice(site.baseUrl.length).replace(/[?#].*$/, '')

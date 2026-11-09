@@ -13,7 +13,13 @@ import { alternateHref, languageIssues, translationsOf } from './languages'
 import { rootLanguage } from '../shared/languages'
 import { isPublished } from './deploy/exclude'
 import { identityScript } from '../shared/identity'
-import type { SeoIssue, SeoReport, SiteIdentity, SitemapStatus } from '../shared/types'
+import type {
+  SeoIssue,
+  SeoReport,
+  SiteIdentity,
+  SiteSettings,
+  SitemapStatus
+} from '../shared/types'
 
 /**
  * Site-wide SEO: the check panel (every page scanned for the usual problems),
@@ -86,7 +92,7 @@ function assetsOf(element: Element): PageInfo['assets'] {
   }
 }
 
-async function readPages(root: string): Promise<PageInfo[]> {
+async function readPages(root: string, site: SiteSettings): Promise<PageInfo[]> {
   const pages: PageInfo[] = []
   for (const file of await listFiles(root)) {
     if (!file.path.endsWith('.html')) continue
@@ -99,7 +105,7 @@ async function readPages(root: string): Promise<PageInfo[]> {
       head && find(head, (e) => e.tagName === 'link' && attr(e, 'rel') === 'canonical')
     const info: PageInfo = {
       path: file.path,
-      url: urlOfPage(file.path),
+      url: urlOfPage(file.path, site),
       html,
       title: titleTag ? textContent(titleTag).trim() : '',
       description: metaContent(head, 'name', 'description'),
@@ -167,7 +173,7 @@ function externalBroken(root: string, links: string[]): string[] {
 /** Every link to another site, from the pages that go live. */
 export async function externalLinks(root: string): Promise<string[]> {
   const site = await getSiteSettings(root)
-  const pages = (await readPages(root)).filter((page) => isPublished(site, page.path))
+  const pages = (await readPages(root, site)).filter((page) => isPublished(site, page.path))
   const links = new Set<string>()
   for (const page of pages)
     for (const href of page.links) {
@@ -187,7 +193,7 @@ export async function auditSite(root: string): Promise<SeoReport> {
   const site = await getSiteSettings(root)
   // Only what goes live: pages and files left out of publishing (layout pages, drafts) are
   // neither checked nor link targets, since a link to them is broken on the published site.
-  const pages = (await readPages(root)).filter((page) => isPublished(site, page.path))
+  const pages = (await readPages(root, site)).filter((page) => isPublished(site, page.path))
   const files = (await listFiles(root)).filter((file) => isPublished(site, file.path))
   const fileSet = new Set(files.map((file) => file.path))
   const sizes = new Map(files.map((file) => [file.path, file.bytes]))
@@ -553,7 +559,7 @@ function excluded(path: string, patterns: string[]): boolean {
 /** sitemap.xml from every indexable page (not 404, not noindex, not excluded). */
 export async function buildSitemap(root: string): Promise<{ xml: string; urls: number }> {
   const site = await getSiteSettings(root)
-  const listed = (await readPages(root)).filter(
+  const listed = (await readPages(root, site)).filter(
     (page) =>
       !/(^|\/)404\.html$/.test(page.path) &&
       !/noindex/i.test(page.robots) &&
