@@ -110,6 +110,10 @@ src/
     images.ts          sharp import pipeline
     media.ts           media library, batch optimise, replace everywhere
     seo-site.ts        site-wide SEO check, sitemap, robots.txt
+    favicon-site.ts    site icon set; notfound-site.ts the 404 page;
+                       redirects-site.ts _redirects and .htaccess; link-check.ts outside links
+    tracking-site.ts   analytics tags from an ID; consent-site.ts cookie consent;
+                       consent/ the banner script added to sites
     search/            the site-search box that gets added to sites
     scheduler.ts       scheduled releases, background mode
     publish.ts         publishing, overwrite check, rollback

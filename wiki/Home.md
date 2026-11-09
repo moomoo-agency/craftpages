@@ -16,6 +16,9 @@ your own design, and publishes to Cloudflare or any web host over FTP / SFTP.
 
 - [[Writing a blog]]: posts and post lists in your site's own design.
 - [[Sites in several languages]]: a folder per language, translations, a language switcher.
+- [[SEO]]: site check, sitemap, site icon, 404 page, redirects.
+- [[Tracking and consent]]: analytics from an ID, and a cookie banner that holds tags until
+  visitors agree.
 - [[Forms]]: contact and booking forms from CraftForms (optional).
 - [[Editing code]]: a page's HTML, CSS and JS, when clicking isn't enough.
 - [[Working with others]]: several people, computers or tools publishing one site.

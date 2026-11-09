@@ -358,6 +358,8 @@
     'color:var(--cpc-fg);background:var(--cpc-bg);box-shadow:0 8px 32px rgba(0,0,0,.18);box-sizing:border-box}' +
     '@media (prefers-color-scheme:dark){.cpc{--cpc-bg:#1f1f22;--cpc-fg:#f2f2f4;--cpc-muted:#b3b3ba;--cpc-line:#3a3a40;--cpc-button:#f2f2f4;--cpc-button-fg:#111}}' +
     '.cpc *{box-sizing:border-box}' +
+    // The rules below set display, which would beat the hidden attribute.
+    '.cpc [hidden],.cpc-reopen[hidden]{display:none!important}' +
     '.cpc--bar{left:0;right:0;bottom:0;padding:18px 20px;border-top:1px solid var(--cpc-line)}' +
     '.cpc--bar .cpc__inner{max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end}' +
     '.cpc--bar .cpc__body{flex:1 1 420px}' +

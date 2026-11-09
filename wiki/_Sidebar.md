@@ -12,6 +12,8 @@
 
 - [[Writing a blog]]
 - [[Sites in several languages]]
+- [[SEO]]
+- [[Tracking and consent]]
 - [[Forms]]
 - [[Editing code]]
 - [[Working with others]]

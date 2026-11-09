@@ -17,6 +17,14 @@ Cloudflare.
 5. **Test connection.** For SFTP, the server's key is trusted the first time. If it ever
    changes, CraftPages stops and asks.
 
+### Pagehaus
+
+For [Pagehaus](https://pagehaus.app), **Add Pagehaus…** fills in the server and port (SFTP,
+`sftp.pagehaus.app`, 2022). Add your site name and password. CraftPages checks the server
+against the keys Pagehaus publishes, even on the first connection. In **Project settings →
+Deploy** the folder stays empty, and the base URL becomes your
+`https://<site>.pagehaus.site/` address if the project has none.
+
 ## 2. Pick the site's folder
 
 In **Project settings → Deploy**, choose the server connection, then the **Folder on the
@@ -45,8 +53,9 @@ says so and asks before uploading. Files with the same names are replaced, the o
 ## Redirects and `.htaccess`
 
 Most shared hosts run Apache, which reads redirects from `.htaccess`, not `_redirects`.
-When you publish to a server, CraftPages writes the blog's redirects into a marked block in
-`.htaccess` and leaves the rest of the file alone. `.htaccess` is the one dot-file that is
+When you publish to a server, CraftPages writes your redirects (**SEO → Redirects**) and the
+blog's into a marked block in `.htaccess` and leaves the rest of the file alone. The 404 page
+can be added there too ([[SEO]]). `.htaccess` is the one dot-file that is
 uploaded to a server.
 
 ## Going back

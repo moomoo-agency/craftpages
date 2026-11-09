@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.1 (2026-11-09)
+
+- Cookie consent: the banner opens with Reject / Choose / Accept only. In 1.5.0 the category
+  checkboxes were already open (the banner's own styles overrode `hidden`), and the small
+  reopen button showed while the banner was up. Sites get the fixed banner script with the
+  next publish.
+
 ## 1.5.0 (2026-11-06)
 
 - Tracking & consent (Site → Tracking & consent), with no outside service and no fee:

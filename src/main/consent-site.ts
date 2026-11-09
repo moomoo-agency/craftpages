@@ -586,10 +586,15 @@ export async function refreshConsent(root: string): Promise<void> {
   const site = await getSiteSettings(root)
   const pages = await readPages(root, site)
   const banner = readBanner(pages, site)
-  const pending = pages.some(
-    (page) =>
-      !page.loader || page.found.some((found) => !found.held && !found.category && effective(found))
-  )
+  // An older banner script (from an earlier version of the app) counts too, so fixes reach the site.
+  const script = await readFile(resolveInWorkspace(root, CONSENT_JS), 'utf8').catch(() => null)
+  const pending =
+    script !== consentJs ||
+    pages.some(
+      (page) =>
+        !page.loader ||
+        page.found.some((found) => !found.held && !found.category && effective(found))
+    )
   if (!pending) return
   await rewrite(
     root,
