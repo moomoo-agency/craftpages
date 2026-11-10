@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.3 (2026-11-10)
+
+- Forms → Insert in page: a new **Instead of it (replace)** position puts the CraftForms form
+  in place of the picked element. It's chosen by itself when you click a `<form>`, so a
+  template's own contact form (one that only went to a thank-you page) can be swapped for a
+  working one in one step. The preview hides the old form while you choose, and the swap is
+  one undoable change.
+
 ## 1.5.2 (2026-11-09)
 
 - Sites published to a web host (FTP / SFTP) keep `.html` in the page addresses CraftPages

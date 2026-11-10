@@ -148,6 +148,7 @@ const messages: Translation['forms'] = {
   positionBefore: 'Перед',
   positionEnd: 'Всередині, в кінці',
   positionStart: 'Всередині, на початку',
+  positionReplace: 'Замість нього (замінити)',
   markLabel: 'Форма тут',
   cardNote: 'Форма CraftForms · завантажується на {domain}',
   pageSelect: 'Сторінка',

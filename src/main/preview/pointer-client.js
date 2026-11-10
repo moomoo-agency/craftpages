@@ -140,11 +140,20 @@
     } else if (message.type === 'preview-insert') {
       // Shows markup the app is about to insert (e.g. the search icon), next to element n.
       document.querySelectorAll('[data-cms-preview]').forEach((node) => node.remove())
+      document.querySelectorAll('[data-cms-replaced]').forEach((node) => {
+        node.style.display = node.getAttribute('data-cms-replaced')
+        node.removeAttribute('data-cms-replaced')
+      })
       const target = message.n ? byNumber(message.n) : null
       const node = target && fromHtml(message.html)
       if (node) {
         node.setAttribute('data-cms-preview', '')
-        if (message.position === 'before') target.before(node)
+        if (message.position === 'replace') {
+          // Hidden, not removed: choosing another position brings it back.
+          target.setAttribute('data-cms-replaced', target.style.display)
+          target.style.display = 'none'
+          target.before(node)
+        } else if (message.position === 'before') target.before(node)
         else if (message.position === 'start') target.prepend(node)
         else if (message.position === 'end') target.append(node)
         else target.after(node)

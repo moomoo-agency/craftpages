@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Notice } from '../components/Field'
 import { useT, type Key } from '../i18n'
 import { errorMessage } from '../lib/api'
-import type { FormsForm, IconPosition, PickedElement, PointSession } from '../../../shared/types'
+import type { FormPosition, FormsForm, PickedElement, PointSession } from '../../../shared/types'
 
 interface Props {
   form: FormsForm
@@ -12,7 +12,8 @@ interface Props {
   onCancel: () => void
 }
 
-const POSITIONS: { id: IconPosition; label: Key; inside?: boolean }[] = [
+const POSITIONS: { id: FormPosition; label: Key; inside?: boolean }[] = [
+  { id: 'replace', label: 'forms.positionReplace' },
   { id: 'after', label: 'forms.positionAfter' },
   { id: 'before', label: 'forms.positionBefore' },
   { id: 'end', label: 'forms.positionEnd', inside: true },
@@ -40,7 +41,7 @@ export default function FormPlacer({
   const [session, setSession] = useState<PointSession | null>(null)
   const [ready, setReady] = useState(false)
   const [picked, setPicked] = useState<PickedElement | null>(null)
-  const [position, setPosition] = useState<IconPosition>('after')
+  const [position, setPosition] = useState<FormPosition>('after')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [fit, setFit] = useState({ scale: 1, height: 600 })
@@ -114,7 +115,14 @@ export default function FormPlacer({
         (next) => {
           setError(null)
           setPicked(next)
-          if (VOID.has(next.tag)) setPosition((p) => (p === 'start' || p === 'end' ? 'after' : p))
+          // A template's own <form> is usually what the new form takes the place of.
+          if (next.tag === 'form') setPosition('replace')
+          else
+            setPosition((p) =>
+              p === 'replace' || (VOID.has(next.tag) && (p === 'start' || p === 'end'))
+                ? 'after'
+                : p
+            )
         },
         (e) => setError(errorMessage(e))
       )
@@ -132,7 +140,9 @@ export default function FormPlacer({
 
   const widen = async (): Promise<void> => {
     if (!session || picked?.parent == null) return
-    setPicked(await window.api.pointAt(session.key, picked.parent))
+    const next = await window.api.pointAt(session.key, picked.parent)
+    setPicked(next)
+    if (next.tag === 'form') setPosition('replace')
   }
 
   const insert = async (): Promise<void> => {

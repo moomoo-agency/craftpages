@@ -139,6 +139,7 @@ const messages: Translation['forms'] = {
   positionBefore: 'Prima',
   positionEnd: 'Dentro, alla fine',
   positionStart: 'Dentro, all’inizio',
+  positionReplace: 'Al suo posto (sostituisci)',
   markLabel: 'Modulo qui',
   cardNote: 'Modulo CraftForms · si carica su {domain}',
   pageSelect: 'Pagina',

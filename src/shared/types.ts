@@ -488,6 +488,9 @@ export interface SearchIconOptions {
 
 export type IconPosition = 'before' | 'after' | 'start' | 'end'
 
+/** Where a form goes: next to or inside an element, or in its place (e.g. a template's static form). */
+export type FormPosition = IconPosition | 'replace'
+
 export interface SearchPageState {
   path: string
   url: string
@@ -1746,7 +1749,7 @@ export interface Api {
   insertForm: (
     path: string,
     locator: ElementLocator,
-    position: IconPosition,
+    position: FormPosition,
     formId: string,
     domain: string
   ) => Promise<{ path: string; key: string; historyId: string }>

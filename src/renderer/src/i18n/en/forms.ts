@@ -138,6 +138,7 @@ export default {
   positionBefore: 'Before it',
   positionEnd: 'Inside, at the end',
   positionStart: 'Inside, at the start',
+  positionReplace: 'Instead of it (replace)',
   markLabel: 'Form here',
   cardNote: 'CraftForms form · loads on {domain}',
   pageSelect: 'Page',

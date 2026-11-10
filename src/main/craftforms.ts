@@ -50,7 +50,7 @@ import type {
   FormsEnsured,
   FormsList,
   FormsProject,
-  IconPosition,
+  FormPosition,
   SiteSettings
 } from '../shared/types'
 
@@ -590,10 +590,10 @@ export async function releaseFormEmbed(
   return result
 }
 
-function insertOffset(element: Element, position: IconPosition): number | null {
+function insertOffset(element: Element, position: FormPosition): number | null {
   const location = element.sourceCodeLocation
   if (!location) return null
-  if (position === 'before') return location.startOffset
+  if (position === 'before' || position === 'replace') return location.startOffset
   if (position === 'after') return location.endOffset
   if (!location.endTag || !location.startTag) return null // void element: no inside
   return position === 'start' ? location.startTag.endOffset : location.endTag.startOffset
@@ -608,7 +608,7 @@ export async function insertForm(
   root: string,
   path: string,
   locator: ElementLocator,
-  position: IconPosition,
+  position: FormPosition,
   formId: string,
   domain: string
 ): Promise<{ path: string; key: string; historyId: string }> {
@@ -623,13 +623,27 @@ export async function insertForm(
   const { loaderUrl } = await formsList(root)
   const loaded = [...source.matchAll(LOADER_SRC)].some((match) => match[1] === loaderUrl)
   const snippet = loaded ? embedDiv(key) : embedSnippet(key, loaderUrl)
+  // Replacing: the snippet takes the element's bytes, indented like it; nothing else moves.
+  const end = target.sourceCodeLocation!.endOffset
+  const indent = source.slice(source.lastIndexOf('\n', at - 1) + 1, at)
   // On lines of its own, so removing it later gives back the page as it was.
   const lineStart = source.lastIndexOf('\n', at - 1) + 1
-  const patch = /^[ \t]*$/.test(source.slice(lineStart, at))
-    ? { start: lineStart, end: lineStart, text: `${snippet}\n` }
-    : { start: at, end: at, text: `\n${snippet}${source[at] === '\n' ? '' : '\n'}` }
+  const patch =
+    position === 'replace'
+      ? {
+          start: at,
+          end,
+          text: /^[ \t]*$/.test(indent) ? snippet.replace(/\n/g, `\n${indent}`) : snippet
+        }
+      : /^[ \t]*$/.test(source.slice(lineStart, at))
+        ? { start: lineStart, end: lineStart, text: `${snippet}\n` }
+        : { start: at, end: at, text: `\n${snippet}${source[at] === '\n' ? '' : '\n'}` }
   const content = applyPatches(source, [patch])
-  const historyId = await writeFiles(root, [{ path, content }], 'Forms: form inserted')
+  const historyId = await writeFiles(
+    root,
+    [{ path, content }],
+    position === 'replace' ? 'Forms: form replaced' : 'Forms: form inserted'
+  )
   return { path, key, historyId }
 }
 

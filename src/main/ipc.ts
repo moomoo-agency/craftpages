@@ -88,6 +88,7 @@ import type {
   DeepPartial,
   DeployTarget,
   IconPosition,
+  FormPosition,
   ListEdits,
   SearchBoxOptions,
   ConsentBanner,
@@ -789,7 +790,7 @@ export function registerIpc(appIcon: string): void {
       _event,
       path: string,
       locator: ElementLocator,
-      position: IconPosition,
+      position: FormPosition,
       formId: string,
       domain: string
     ) => {
