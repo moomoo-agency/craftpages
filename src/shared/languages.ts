@@ -144,3 +144,61 @@ export function defaultLabel(
   )
   return (shared ? language.code : primary).toUpperCase()
 }
+
+/** The usual country for a language, for og:locale ("it" → it_IT). */
+const LOCALE_REGIONS: Record<string, string> = {
+  ar: 'AR',
+  bg: 'BG',
+  ca: 'ES',
+  cs: 'CZ',
+  da: 'DK',
+  de: 'DE',
+  el: 'GR',
+  en: 'US',
+  es: 'ES',
+  et: 'EE',
+  fi: 'FI',
+  fr: 'FR',
+  he: 'IL',
+  hi: 'IN',
+  hr: 'HR',
+  hu: 'HU',
+  id: 'ID',
+  it: 'IT',
+  ja: 'JP',
+  ka: 'GE',
+  kk: 'KZ',
+  ko: 'KR',
+  lt: 'LT',
+  lv: 'LV',
+  nb: 'NO',
+  nl: 'NL',
+  no: 'NO',
+  pl: 'PL',
+  pt: 'PT',
+  ro: 'RO',
+  ru: 'RU',
+  sk: 'SK',
+  sl: 'SI',
+  sr: 'RS',
+  sv: 'SE',
+  th: 'TH',
+  tr: 'TR',
+  uk: 'UA',
+  vi: 'VN',
+  zh: 'CN'
+}
+
+/** og:locale for a language code: "pt-BR" → pt_BR, "it" → it_IT, "en" → en_US. */
+export function defaultOgLocale(code: string): string {
+  const [language, region] = code.trim().split('-')
+  const lower = (language ?? '').toLowerCase()
+  if (region && /^[a-z]{2}$/i.test(region)) return `${lower}_${region.toUpperCase()}`
+  if (lower === 'no') return 'nb_NO'
+  return `${lower}_${LOCALE_REGIONS[lower] ?? lower.toUpperCase()}`
+}
+
+/** An og:locale is for a language when its language part matches ("en_GB" is for "en"). */
+export const localeMatches = (locale: string, code: string): boolean =>
+  locale.trim().toLowerCase().replace('_', '-').split('-')[0] ===
+  code.trim().toLowerCase().split('-')[0]

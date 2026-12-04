@@ -5,8 +5,15 @@ import { errorMessage } from '../lib/api'
 import { tokenTemplateUrl } from '../lib/cloudflare'
 import TokenUpgrade from './TokenUpgrade'
 import { FEATURES } from '../../../shared/features'
-import { isServerConnection } from '../../../shared/types'
-import { HOST_PRESETS, hostPreset, type HostPreset } from '../../../shared/hosts'
+import { isApiHost, isHostConnection, isServerConnection } from '../../../shared/types'
+import {
+  API_HOSTS,
+  HOST_PRESETS,
+  apiHost,
+  apiHostSite,
+  hostPreset,
+  type HostPreset
+} from '../../../shared/hosts'
 import type {
   ConnectionInput,
   ConnectionsView,
@@ -27,7 +34,9 @@ type Status = { kind: 'error' | 'success'; text: string } | null
 const TYPES: Record<DeployConnectionType, string> = {
   'cloudflare-pages': FEATURES.pages ? 'Cloudflare Pages' : 'Cloudflare',
   sftp: 'SFTP',
-  ftp: 'FTP'
+  ftp: 'FTP',
+  neocities: 'Neocities',
+  statichost: 'statichost.eu'
 }
 
 const blank = (type: DeployConnectionType = 'cloudflare-pages'): ConnectionInput => ({
@@ -50,15 +59,18 @@ const fromPreset = (preset: HostPreset): ConnectionInput => ({
 const TYPE_NAMES: Record<DeployConnectionType, Key> = {
   'cloudflare-pages': 'connections.type_cloudflare',
   sftp: 'connections.type_sftp',
-  ftp: 'connections.type_ftp'
+  ftp: 'connections.type_ftp',
+  neocities: 'connections.type_neocities',
+  statichost: 'connections.type_statichost'
 }
 
 /** The badge: FTP with TLS shows as FTPS. */
 const typeLabel = (connection: { type: DeployConnectionType; secure?: boolean }): string =>
   connection.type === 'ftp' && connection.secure ? 'FTPS' : TYPES[connection.type]
 
-/** user@host:port, the port only when it isn't the default. */
+/** user@host:port, the port only when it isn't the default; an API host's site address. */
 const address = (connection: ConnectionInput | DeployConnectionView): string => {
+  if (isApiHost(connection.type)) return apiHostSite(connection.type, connection.username)
   const standard = connection.type === 'sftp' ? 22 : 21
   const port = connection.port && connection.port !== standard ? `:${connection.port}` : ''
   return `${connection.username}@${connection.host}${port}`
@@ -110,7 +122,7 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
   const asked = useRef(new Set<string>())
   useEffect(() => {
     for (const connection of view?.connections ?? []) {
-      if (isServerConnection(connection.type) || !connection.hasToken) continue
+      if (isHostConnection(connection.type) || !connection.hasToken) continue
       if (asked.current.has(connection.id)) continue
       asked.current.add(connection.id)
       window.api.testConnection(connection.id).then(
@@ -129,7 +141,15 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
     setStatus(null)
   }
 
+  /** FTP / SFTP: address, port, login. */
   const server = editing ? isServerConnection(editing.type) : false
+  /** Neocities: only an API key. */
+  const api = editing ? isApiHost(editing.type) : false
+  /** Anything that isn't Cloudflare. */
+  const host = server || api
+  const hostInfo = editing ? apiHost(editing.type) : undefined
+  /** statichost.eu: nothing to check before the first publish. */
+  const checkable = server || (api && !hostInfo?.askSiteName)
   const preset = editing ? hostPreset(editing) : undefined
   /** The form as it will be saved: the key path only when signing in with a key. */
   const formInput = (): ConnectionInput => ({
@@ -169,6 +189,10 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
       const saved = await window.api.saveConnection(formInput())
       onChange(await window.api.listConnections())
       edit(null)
+      if (saved.type === 'statichost')
+        return t('connections.savedStatichost', { name: saved.name, site: address(saved) })
+      if (isApiHost(saved.type))
+        return t('connections.savedApiHost', { name: saved.name, site: address(saved) })
       if (isServerConnection(saved.type)) {
         // Logging in once also trusts the SFTP server's key from now on.
         const found = await window.api.checkServer({ ...saved, token: '' }).catch((e) => e)
@@ -193,7 +217,7 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
 
   const test = (connection: DeployConnectionView): Promise<void> =>
     run(async () => {
-      if (isServerConnection(connection.type)) {
+      if (isHostConnection(connection.type)) {
         const found = await window.api.checkServer({ ...connection, token: '' })
         onChange(await window.api.listConnections())
         return t('connections.serverWorksNamed', { name: connection.name, home: found.home })
@@ -228,6 +252,15 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
             <button className="btn" onClick={() => edit(blank('sftp'))}>
               {t('connections.addServer')}
             </button>
+            {(Object.keys(API_HOSTS) as (keyof typeof API_HOSTS)[]).map((type) => (
+              <button
+                key={type}
+                className="btn"
+                onClick={() => edit({ ...blank(type), name: API_HOSTS[type].name })}
+              >
+                {t('connections.addPreset', { name: API_HOSTS[type].name })}
+              </button>
+            ))}
             {HOST_PRESETS.map((preset) => (
               <button key={preset.id} className="btn" onClick={() => edit(fromPreset(preset))}>
                 {t('connections.addPreset', { name: preset.name })}
@@ -255,25 +288,27 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
                 </div>
                 <div className="connections__meta muted small">
                   <span className="mono">
-                    {isServerConnection(connection.type)
-                      ? address(connection)
-                      : connection.accountId}
+                    {isHostConnection(connection.type) ? address(connection) : connection.accountId}
                   </span>
                   <span aria-hidden="true"> · </span>
                   {connection.type === 'sftp' && connection.keyPath ? (
                     t('connections.keyFile', { file: connection.keyPath.split(/[\\/]/).pop()! })
                   ) : connection.hasToken ? (
                     t(
-                      isServerConnection(connection.type)
-                        ? 'connections.passwordSaved'
-                        : 'connections.tokenSaved'
+                      isApiHost(connection.type)
+                        ? 'connections.apiKeySaved'
+                        : isServerConnection(connection.type)
+                          ? 'connections.passwordSaved'
+                          : 'connections.tokenSaved'
                     )
                   ) : (
                     <b className="connections__warn">
                       {t(
-                        isServerConnection(connection.type)
-                          ? 'connections.noPassword'
-                          : 'connections.noToken'
+                        isApiHost(connection.type)
+                          ? 'connections.noApiKey'
+                          : isServerConnection(connection.type)
+                            ? 'connections.noPassword'
+                            : 'connections.noToken'
                       )}
                     </b>
                   )}
@@ -282,7 +317,7 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
                     ? t('connections.usedBy', { projects: connection.usedBy.join(', ') })
                     : t('connections.notUsed')}
                 </div>
-                {!isServerConnection(connection.type) && checks[connection.id] && (
+                {!isHostConnection(connection.type) && checks[connection.id] && (
                   <div className="connections__caps small">
                     <span
                       className={
@@ -354,14 +389,16 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
                 </div>
               ) : (
                 <div className="panel__actions">
-                  <button
-                    className="btn btn--small"
-                    disabled={busy}
-                    aria-label={t('connections.testLabel', { name: connection.name })}
-                    onClick={() => test(connection)}
-                  >
-                    {t('connections.test')}
-                  </button>
+                  {connection.type !== 'statichost' && (
+                    <button
+                      className="btn btn--small"
+                      disabled={busy}
+                      aria-label={t('connections.testLabel', { name: connection.name })}
+                      onClick={() => test(connection)}
+                    >
+                      {t('connections.test')}
+                    </button>
+                  )}
                   <button
                     className="btn btn--small"
                     disabled={busy}
@@ -413,13 +450,13 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
               <input
                 value={editing.name}
                 placeholder={t(
-                  server ? 'connections.namePlaceholderServer' : 'connections.namePlaceholder'
+                  host ? 'connections.namePlaceholderServer' : 'connections.namePlaceholder'
                 )}
                 autoFocus
                 onChange={(e) => setEditing({ ...editing, name: e.target.value })}
               />
             </Field>
-            {!server && (
+            {!host && (
               <Field label={t('connections.accountId')} hint={t('connections.accountIdHint')}>
                 <input
                   className="mono"
@@ -443,6 +480,41 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
                 </button>
               </p>
             </Explainer>
+          )}
+          {api && hostInfo && (
+            <>
+              <Explainer title={t('connections.apiHostTitle', { name: hostInfo.name })}>
+                <p>
+                  {t(
+                    editing.type === 'statichost'
+                      ? 'connections.statichostBody'
+                      : 'connections.neocitiesBody'
+                  )}{' '}
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => window.api.openExternal(hostInfo.keyUrl)}
+                  >
+                    {t('connections.apiHostOpen', { name: hostInfo.name })}
+                  </button>
+                </p>
+              </Explainer>
+              {hostInfo.askSiteName && (
+                <Field
+                  label={t('connections.siteName')}
+                  hint={t('connections.siteNameHint', { name: hostInfo.name })}
+                >
+                  <input
+                    className="mono"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="my-site"
+                    value={editing.username ?? ''}
+                    onChange={(e) => setEditing({ ...editing, username: e.target.value })}
+                  />
+                </Field>
+              )}
+            </>
           )}
           {server && (
             <>
@@ -547,14 +619,22 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
           )}
           <Field
             label={t(
-              !server
-                ? 'connections.token'
-                : editing.type === 'sftp' && useKey
-                  ? 'connections.passphrase'
-                  : 'connections.password'
+              api
+                ? 'connections.apiKey'
+                : !server
+                  ? 'connections.token'
+                  : editing.type === 'sftp' && useKey
+                    ? 'connections.passphrase'
+                    : 'connections.password'
             )}
             hint={
-              !server ? (
+              api ? (
+                t(
+                  editing.type === 'statichost'
+                    ? 'connections.statichostKeyHint'
+                    : 'connections.apiKeyHint'
+                )
+              ) : !server ? (
                 <>
                   {t.rich(
                     FEATURES.pages ? 'connections.tokenHint' : 'connections.tokenHintWorkers',
@@ -587,7 +667,7 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
                     ? t(server ? 'connections.passwordKeep' : 'connections.tokenKeep')
                     : server
                       ? ''
-                      : t('connections.tokenPaste')
+                      : t(api ? 'connections.apiKeyPaste' : 'connections.tokenPaste')
                 }
                 onChange={(e) => setEditing({ ...editing, token: e.target.value })}
               />
@@ -614,7 +694,7 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
             <button className="btn" onClick={() => edit(null)}>
               {t('common.cancel')}
             </button>
-            {server && (
+            {checkable && (
               <button className="btn" onClick={checkServer} disabled={busy}>
                 {busy ? t('connections.checking') : t('connections.testConnection')}
               </button>

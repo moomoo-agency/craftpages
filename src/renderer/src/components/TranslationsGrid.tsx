@@ -64,7 +64,16 @@ export default function TranslationsGrid({
 
   const root = languages.find((language) => !language.path)!
   const others = languages.filter((language) => language !== root)
+  const markNotPage = async (path: string): Promise<void> => {
+    setError(null)
+    try {
+      await window.api.setNotPage(path, true)
+    } catch (e) {
+      setError(errorMessage(e))
+    }
+  }
   const needsWork = (row: TranslationRow): boolean =>
+    !row.looksLikeApp &&
     others.some((language) => {
       const cell = row.pages[language.code]
       return !cell || cell.status === 'needs' || cell.status === 'outdated'
@@ -74,7 +83,7 @@ export default function TranslationsGrid({
     const count = (test: (row: TranslationRow) => boolean): number => rows.filter(test).length
     return {
       language,
-      missing: count((row) => !row.pages[language.code]),
+      missing: count((row) => !row.looksLikeApp && !row.pages[language.code]),
       needs: count((row) => row.pages[language.code]?.status === 'needs'),
       outdated: count((row) => row.pages[language.code]?.status === 'outdated')
     }
@@ -131,9 +140,33 @@ export default function TranslationsGrid({
                   <td className="list__title">
                     {pageName(row.title)}
                     <div className="muted small mono">{addressOfFile(from)}</div>
+                    {row.looksLikeApp && (
+                      <div className="small">
+                        <span className="badge badge--warn" title={t('pages.looksLikeAppTip')}>
+                          {t('pages.looksLikeApp')}
+                        </span>{' '}
+                        <button
+                          className="link"
+                          title={t('pages.markNotPageTip')}
+                          onClick={() => markNotPage(from)}
+                        >
+                          {t('pages.markNotPage')}
+                        </button>
+                      </div>
+                    )}
                   </td>
                   {languages.map((language) => {
                     const cell = row.pages[language.code]
+                    if (!cell && row.looksLikeApp)
+                      return (
+                        <td
+                          key={language.code}
+                          className="muted small"
+                          title={t('languages.appNoCreate')}
+                        >
+                          –
+                        </td>
+                      )
                     if (!cell)
                       return (
                         <td key={language.code}>
@@ -164,6 +197,14 @@ export default function TranslationsGrid({
                         >
                           <span className={`badge ${status.badge}`}>{t(status.label)}</span>
                         </button>
+                        {cell.hiddenSwitcher && (
+                          <span
+                            className="badge badge--muted"
+                            title={t('languages.switcherHiddenTip')}
+                          >
+                            {t('languages.switcherHidden')}
+                          </span>
+                        )}
                       </td>
                     )
                   })}

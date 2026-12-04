@@ -14,7 +14,7 @@ import {
   type Patch
 } from './html/dom'
 import { getSiteSettings } from './settings'
-import { listFiles } from './workspace'
+import { pageFiles } from './workspace'
 import { consentEnabled, withConsent } from './consent-site'
 import { matchInline, matchSource } from './consent/signatures'
 import {
@@ -251,7 +251,7 @@ function readPage(path: string, source: string): Page {
 }
 
 async function readPages(root: string): Promise<Page[]> {
-  const files = (await listFiles(root)).filter((file) => /\.html?$/i.test(file.path))
+  const files = await pageFiles(root)
   return Promise.all(
     files.map(async (file) => readPage(file.path, await readFile(join(root, file.path), 'utf8')))
   )

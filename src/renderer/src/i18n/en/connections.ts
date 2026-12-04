@@ -4,9 +4,9 @@ import type { Msg } from '../types'
 export default {
   title: 'Deploy connections',
   descriptionKeychain:
-    'Where your sites are published: Cloudflare accounts (yours, a client’s) and web hosts over FTP or SFTP. Each project picks one. Tokens and passwords are stored in the OS keychain, never in a project folder.',
+    'Where your sites are published: Cloudflare accounts (yours, a client’s) and web hosts (FTP, SFTP, Neocities, statichost.eu). Each project picks one. Tokens and passwords are stored in the OS keychain, never in a project folder.',
   descriptionMemory:
-    'Where your sites are published: Cloudflare accounts (yours, a client’s) and web hosts over FTP or SFTP. Each project picks one. No OS keychain was found, so tokens and passwords are kept in memory only and lost when you quit. They’re never stored in a project folder.',
+    'Where your sites are published: Cloudflare accounts (yours, a client’s) and web hosts (FTP, SFTP, Neocities, statichost.eu). Each project picks one. No OS keychain was found, so tokens and passwords are kept in memory only and lost when you quit. They’re never stored in a project folder.',
   add: 'Add connection…',
   empty: 'No connections yet. Add one to publish your projects.',
   tokenSaved: 'Token saved',
@@ -102,6 +102,28 @@ export default {
   type_cloudflare: 'Cloudflare (Workers)',
   type_sftp: 'SFTP (recommended)',
   type_ftp: 'FTP / FTPS',
+  type_neocities: 'Neocities',
+  type_statichost: 'statichost.eu',
+  apiHostTitle: 'Publishing to {name}',
+  apiHostOpen: 'Open {name}',
+  statichostBody:
+    'CraftPages sends the whole site to statichost.eu as one upload, the way its own command-line tool does, and statichost.eu replaces what was there. It reads _redirects, _headers and 404.html from your site. Create the API token under Account on builder.statichost.eu.',
+  siteName: 'Site name',
+  siteNameHint:
+    'The site’s name on {name}, as in its dashboard (e.g. my-site). One connection per site.',
+  statichostKeyHint:
+    'Kept in your system keychain. statichost.eu checks it when you first publish.',
+  savedStatichost:
+    'Saved “{name}”: it publishes to {site}. The token is checked when you first publish.',
+  savedApiHost: 'Saved “{name}”: it publishes to {site}.',
+  apiKeySaved: 'API key saved',
+  noApiKey: 'No API key',
+  neocitiesBody:
+    'CraftPages publishes through the Neocities API, one site per API key, and only uploads what changed. Free sites take web files only (no .htaccess or video): anything else is skipped and named after publishing. Get the key in Neocities → Settings → your site → API key.',
+  apiKey: 'API key',
+  apiKeyHint:
+    'Kept in your system keychain. Saving checks it with Neocities and finds the site it belongs to.',
+  apiKeyPaste: 'Paste the API key',
   namePlaceholderServer: 'My hosting',
   host: 'Server',
   hostHint: 'From your hosting control panel, e.g. ftp.example.com.',

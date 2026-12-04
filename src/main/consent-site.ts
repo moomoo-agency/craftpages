@@ -14,9 +14,10 @@ import {
   type Patch
 } from './html/dom'
 import { getSiteSettings } from './settings'
-import { listFiles, resolveInWorkspace } from './workspace'
+import { pageFiles, resolveInWorkspace } from './workspace'
 import { matchInline, matchSource, type Signature } from './consent/signatures'
 import { languageOfPath } from '../shared/languages'
+import { VIDEO_ATTR, VIDEO_NAMES, parseVideoUrl } from '../shared/video'
 import consentJs from './consent/craftpages-consent.js?raw'
 import { trackingProvider, type TrackingKind } from '../shared/tracking'
 import type {
@@ -84,7 +85,7 @@ interface Page {
 /** One script, embed or pixel on a page. */
 interface Found {
   element: Element
-  kind: 'script' | 'iframe' | 'noscript'
+  kind: 'script' | 'iframe' | 'noscript' | 'video'
   key: string
   name: string
   suggested: Signature['category'] | null
@@ -119,6 +120,18 @@ function identify(
   siteHost: string | null
 ): Omit<Found, 'element' | 'category' | 'held'> | null {
   const tag = element.tagName
+  // A light player (video-site.ts) loads nothing itself; it asks for embeds when clicked.
+  const video = attr(element, VIDEO_ATTR)
+  if (video !== undefined) {
+    const ref = parseVideoUrl(video)
+    if (ref)
+      return {
+        kind: 'video',
+        key: ref.provider,
+        name: VIDEO_NAMES[ref.provider],
+        suggested: 'embeds'
+      }
+  }
   if (tag === 'script') {
     if (LOADER_SRC.test(attr(element, 'src') ?? '')) return null
     // Tags added on the Tracking & consent screen say what they are.
@@ -203,6 +216,10 @@ function fromAddress(
 }
 
 function isHeld(element: Element, kind: Found['kind']): boolean {
+  if (kind === 'video') {
+    const mark = readMark(element)
+    return Boolean(mark) && mark !== 'necessary'
+  }
   if (kind === 'script')
     return (
       (attr(element, 'type') ?? '').toLowerCase() === 'text/plain' && Boolean(readMark(element))
@@ -218,7 +235,7 @@ async function readPages(
   overrides?: Map<string, string>
 ): Promise<Page[]> {
   const siteHost = site.baseUrl ? hostOf(site.baseUrl) : null
-  const files = (await listFiles(root)).filter((file) => /\.html?$/i.test(file.path))
+  const files = await pageFiles(root, site)
   return Promise.all(
     files.map(async (file) => {
       const source = overrides?.get(file.path) ?? (await readFile(join(root, file.path), 'utf8'))
@@ -363,6 +380,7 @@ function holdPatches(source: string, found: Found, category: ConsentCategory): P
       [MARK]: category
     })
   }
+  if (found.kind === 'video') return attrPatches(source, element, { [MARK]: category })
   if (found.kind === 'iframe') {
     const src = attr(element, 'src') ?? attr(element, 'data-craftpages-src') ?? ''
     return attrPatches(source, element, { src: null, 'data-craftpages-src': src, [MARK]: category })

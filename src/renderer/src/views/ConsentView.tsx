@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Explainer, Field, Notice, Section } from '../components/Field'
 import SectionPage from '../components/SectionPage'
 import TrackingSection from '../components/TrackingSection'
+import VideosSection from '../components/VideosSection'
 import { ListSearch, NoMatches, Pagination } from '../components/ListControls'
 import { useFilteredList } from '../lib/list'
 import { changeNote, useNotes } from '../lib/notes'
@@ -255,6 +256,8 @@ export default function ConsentView({ workspace }: Props): React.JSX.Element {
     />
   )
 
+  const videosSection = <VideosSection consentOn={state.enabled} onChanged={reload} />
+
   if (!state.enabled) {
     return (
       <SectionPage className="consent-view">
@@ -293,6 +296,7 @@ export default function ConsentView({ workspace }: Props): React.JSX.Element {
         </Section>
         {trackingSection}
         {itemsSection}
+        {videosSection}
       </SectionPage>
     )
   }
@@ -378,6 +382,8 @@ export default function ConsentView({ workspace }: Props): React.JSX.Element {
       {trackingSection}
 
       {itemsSection}
+
+      {videosSection}
 
       <Section
         title={t('consent.bannerTitle')}

@@ -41,7 +41,8 @@ const messages: Translation['project'] = {
   noToken: 'Questa connessione non ha ancora un API token.',
   choose: '— Scegli —',
   unknownConnection: 'Connessione sconosciuta (configurata su un altro computer?)',
-  servers: 'Server (FTP / SFTP)',
+  servers: 'Hosting web (FTP, SFTP, Neocities, statichost.eu)',
+  noApiKey: 'Questa connessione non ha ancora una chiave API.',
   noPassword: 'Questa connessione non ha ancora una password.',
   remoteDir: 'Cartella sul server',
   remoteDirHint:
@@ -114,9 +115,9 @@ const messages: Translation['project'] = {
     'Toglie spazi e commenti da fogli di stile e script. Un file che non si riesce a minimizzare viene caricato così com’è.',
   longCache: 'Fai conservare ai browser stili, font e immagini per un anno',
   longCacheHint:
-    'Vengono pubblicati a indirizzi che cambiano ogni volta che cambia il file (/_v/…), quindi nessuno vede una copia vecchia. Gli script mantengono il loro indirizzo.',
+    'Vengono pubblicati a indirizzi che cambiano ogni volta che cambia il file (/_v/…), quindi nessuno vede una copia vecchia. Gli script mantengono il loro indirizzo e ricevono ?v=… che cambia con loro, così uno script modificato arriva insieme alla pagina che lo usa.',
   longCacheHintServer:
-    'Vengono pubblicati a indirizzi che cambiano ogni volta che cambia il file (/_v/…), quindi nessuno vede una copia vecchia. L’anno di cache richiede mod_headers di Apache sul server; senza, le copie funzionano come gli originali.',
+    'Vengono pubblicati a indirizzi che cambiano ogni volta che cambia il file (/_v/…), quindi nessuno vede una copia vecchia. Gli script ricevono ?v=… che cambia con loro. L’anno di cache richiede mod_headers di Apache sul server; senza, le copie funzionano come gli originali.',
   inlineCss: 'Inserisci i fogli di stile nelle pagine',
   inlineCssHint:
     'Così una pagina si mostra senza aspettare i suoi fogli di stile. Meglio per quelli piccoli: ogni pagina diventa più pesante di quanto contiene, e non resta in cache tra una pagina e l’altra. Misurato compresso (gzip), per pagina.',
@@ -134,7 +135,77 @@ const messages: Translation['project'] = {
   fontsHosting: 'Download…',
   fontsHosted:
     'Fatto: {files} file di font, dichiarati in {stylesheet}, ora collegati da {pages} pagine e fogli di stile. Va online con la prossima pubblicazione.',
-  fontsUndone: 'Annullato: le pagine tornano a collegare il servizio di font.'
+  fontsUndone: 'Annullato: le pagine tornano a collegare il servizio di font.',
+  domains: 'Domini personalizzati',
+  domainsHint:
+    'Uno per riga, es. example.com e www.example.com. Collegati al Worker a ogni pubblicazione; il dominio deve essere in questo account Cloudflare e il token API deve avere Zone · Zone · Read, Zone · DNS · Edit e Zone · Workers Routes · Edit.',
+  domainsPlaceholder: 'example.com',
+  notPages: 'Non pagine',
+  notPagesHint:
+    'File HTML che sono giochi, app o embed per il browser, uno schema per riga (games/*/play/**). Pubblicati come file, ma esclusi da pagine, lingue, controllo SEO, sitemap, ricerca e parti condivise.',
+  responsiveImages: 'Immagini responsive: dimensioni più piccole e AVIF/WebP per ogni immagine',
+  responsiveImagesHint:
+    'Ogni JPEG, PNG o WebP delle pagine viene caricato anche in alcune larghezze e come AVIF e WebP, e la pagina li offre con srcset: i telefoni scaricano un’immagine grande quanto il loro schermo. I file delle immagini restano come sono. La prima pubblicazione richiede più tempo mentre si creano le copie; poi solo le immagini nuove o cambiate.',
+  details: 'Dati dell’attività',
+  detailsDescription:
+    'Nome, telefono, email, indirizzo, orari e profili social della tua attività, tenuti qui una volta sola. Le pagine li mostrano dove sono segnati e cambiano ovunque quando li cambi qui: nelle parti condivise come nelle singole pagine.',
+  detailsFound: 'Il tuo sito mostra: {values}.',
+  detailsUseFound: 'Usa questi',
+  detailsName: 'Nome dell’attività',
+  detailsPhone: 'Telefono',
+  detailsEmail: 'Email',
+  detailsStreet: 'Via e numero',
+  detailsPostalCode: 'CAP',
+  detailsCity: 'Città',
+  detailsRegion: 'Provincia o regione',
+  detailsCountry: 'Paese',
+  detailsHours: 'Orari',
+  detailsDays: 'Giorni',
+  detailsOpens: 'Apre',
+  detailsCloses: 'Chiude',
+  detailsAddHours: 'Aggiungi orari',
+  detailsHoursText: 'Orari come li scrivono le pagine',
+  detailsHoursTextHint:
+    'Lascia vuoto per scriverli come mostrato (nella lingua di ogni pagina). Compilalo quando le pagine li scrivono a modo loro (“Lun–Ven 9–18”), così CraftPages trova e aggiorna quel testo.',
+  detailsSocials: 'Profili social',
+  detailsSocialsHint:
+    'Un indirizzo per riga. I link a un profilo dello stesso social ricevono il nuovo indirizzo quando cambia.',
+  detailsSchemaType: 'Dati strutturati',
+  detailsSchemaTypeHint:
+    'Descrive l’attività ai motori di ricerca (nome, indirizzo, orari, profili) nel codice della home.',
+  detailsSchemaNone: 'Nessuno',
+  detailsPriceRange: 'Fascia di prezzo',
+  detailsPriceRangeHint: 'Facoltativa, per i dati strutturati: €, €€, 10–30 €…',
+  detailsWhere: 'Dove le pagine li mostrano',
+  detailsWhereExplain:
+    'CraftPages trova ogni valore salvato nelle pagine (testo, link di telefono ed email, link ai profili). Segna i punti per tenerli aggiornati: una modifica qui li riscrive in ogni pagina.',
+  detailsSaveFirst: 'Prima salva: i punti si trovano dai valori salvati.',
+  detailsNowhere: 'Nessuno dei valori salvati compare ancora nelle pagine.',
+  detailsColDetail: 'Dato',
+  detailsColPlaces: 'Punti',
+  detailsMarkedCount: { one: '{count} tenuto aggiornato', other: '{count} tenuti aggiornati' },
+  detailsFoundCount: { one: '{count} trovato, non segnato', other: '{count} trovati, non segnati' },
+  detailsNotMarked: 'non segnato',
+  detailsMark: { one: 'Segnalo', other: 'Segna {count}' },
+  detailsMarkAll: { one: 'Segna il punto trovato', other: 'Segna tutti i {count} punti trovati' },
+  detailsUnmark: 'Smetti di aggiornare',
+  detailsStructuredData: 'Dati strutturati nella home',
+  detailsSaved: 'Dati dell’attività salvati.',
+  detailsSavedPages: {
+    one: 'Dati dell’attività salvati; {count} pagina aggiornata.',
+    other: 'Dati dell’attività salvati; {count} pagine aggiornate.'
+  },
+  detailsMarked: { one: 'Segnato su {count} pagina.', other: 'Segnato su {count} pagine.' },
+  detailsUnmarked: {
+    one: 'Non più aggiornato su {count} pagina.',
+    other: 'Non più aggiornato su {count} pagine.'
+  },
+  detailsSkipped: {
+    one: '{count} pagina ha modifiche non salvate ed è rimasta com’era: {pages}. Salvala, poi salva di nuovo i dati.',
+    other:
+      '{count} pagine hanno modifiche non salvate e sono rimaste com’erano: {pages}. Salvale, poi salva di nuovo i dati.'
+  },
+  detailsUndone: 'Annullato.'
 }
 
 export default messages

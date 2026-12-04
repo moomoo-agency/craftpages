@@ -107,6 +107,52 @@ export default {
     one: '{domain} removed ({count} embed code).',
     other: '{domain} removed ({count} embed codes).'
   } satisfies Msg,
+  makeOffer: 'This page’s form doesn’t send anywhere: make it work',
+  makeOfferMailto: 'This page’s form only opens the visitor’s mail app: make it work',
+  makeDrafts: 'This page has unsaved edits: save them first, then make the form work.',
+  makeTitle: 'Make this a working form',
+  makeIntro:
+    'CraftForms builds the same form from these fields and puts it in place of the page’s form, as one undoable change. Submissions arrive by email and in your CraftForms account.',
+  makeWhich: 'Which form',
+  makeName: 'Form name in CraftForms',
+  makeNamePlaceholder: 'Contact form',
+  makeFields: { one: '{count} field', other: '{count} fields' } satisfies Msg,
+  makeMailto:
+    'Today it opens the visitor’s mail app (mailto:). Many visitors have none set up, so messages get lost.',
+  makeSignIn:
+    'Your browser opens to sign in to CraftForms or create a free account. Then you come back here.',
+  makeButton: 'Make it work',
+  makeButtonSignIn: 'Sign in and make it work',
+  makeWorking: 'Building the form…',
+  makeDomainAsk: 'Where is this site published?',
+  makeDomainHint: 'The form loads only on this address, e.g. example.com.',
+  makeWebsiteLimit:
+    'Your CraftForms plan has no free website left for {domain}. Upgrade, or remove a website you no longer use in Forms, then try again.',
+  makePickLimit:
+    'Your CraftForms plan has no room for another form. Use one you already have instead, or upgrade.',
+  makePickOld:
+    'craftforms.app can’t build forms from CraftPages yet. Use one of your forms instead.',
+  makePickNone:
+    'There’s no published form in your account yet. Create one in the CraftForms dashboard, then try again.',
+  makePickLegend: 'Use this form',
+  makeUse: 'Use this form',
+  makeContinue: 'Continue',
+  makeRetry: 'Try again',
+  makeDoneCreated: '“{form}” is on the page and works on {domain} once you publish.',
+  makeDoneUsed: '“{form}” replaced the page’s form and works on {domain} once you publish.',
+  makeDoneHint:
+    'To change fields, emails or the thank-you message, edit the form in CraftForms. The page picks the changes up by itself.',
+  makeEdit: 'Edit the form in CraftForms',
+  makeSite:
+    'Your CraftForms account has no forms site yet. Set it up in the dashboard (one click, after confirming your email), then try again.',
+  makeSkipped: 'Not built from the page: {fields}. Add file uploads in the CraftForms editor.',
+  makeVerify:
+    'Confirm your email first: CraftForms sent a link to {email}. Your free forms site is made as soon as you click it, and this continues by itself.',
+  makeNextTitle: 'Next, in CraftForms',
+  makeMore: 'Ready-made forms and settings',
+  spotMoreForms: 'Bookings, orders, quotes and more ready-made forms are in CraftForms:',
+  spotMoreFormsLink: 'browse them',
+  makeClose: 'Done',
   onThisPage: {
     one: '{count} form on this page: edit it',
     other: '{count} forms on this page: edit them'
@@ -145,5 +191,23 @@ export default {
   placeFrame: 'Page {page}: click where the form goes',
   loadsOnly: 'The form will load only on {domain}.',
   insertHere: 'Insert form',
-  inserting: 'Inserting…'
+  inserting: 'Inserting…',
+  spotTitle: 'Add a form',
+  spotIntro:
+    'CraftForms makes the form and it goes on the page as one undoable change. Submissions arrive by email and in your CraftForms account.',
+  spotForm: 'Form',
+  spotFromPage: 'The same fields as this form',
+  spotNewContact: 'New contact form',
+  spotNewNewsletter: 'New newsletter signup',
+  spotYourForms: 'Your forms',
+  spotYourFormsLater: 'Your existing forms show here once you’re signed in.',
+  spotWhere: 'Where',
+  spotStarterContact: 'Contact form',
+  spotStarterNewsletter: 'Newsletter signup',
+  spotFieldName: 'Name',
+  spotFieldEmail: 'Email',
+  spotFieldMessage: 'Message',
+  spotFieldsHint: 'Change fields, emails and the thank-you message in CraftForms later.',
+  spotButton: 'Add form',
+  spotButtonSignIn: 'Sign in and add form'
 } satisfies Record<string, Msg>

@@ -1,5 +1,107 @@
 # Changelog
 
+## 1.6.0 (unreleased)
+
+- **Right-click in the page editor.** Right-click any part of a page for what can go
+  there: **Add a form here…**, **Add a video here…**, **Make this form work…** on a page's
+  own form, and the settings of a form or video already there. Choose above, below, inside
+  or instead of it; no separate pick-a-spot step.
+- **A form anywhere, signed up on the way.** Add a form picks a new contact form, a
+  newsletter signup, or one of your CraftForms forms. Without an account, the browser opens to
+  create a free one; without a forms site yet, CraftPages makes the free one for you; and while
+  the email waits to be confirmed, it carries on by itself once it is. When the plan has no
+  room for another form, your existing forms are offered instead. "Edit the form in
+  CraftForms" opens that form, signed in.
+- **Make a page's own form work, in one click.** A template's contact form that sends
+  nowhere (or only opens the visitor's mail app) is offered at the bottom of the page editor:
+  **make it work**. CraftForms builds the same form from the page's fields (labels, required
+  fields, choices, consent box, button text), and it replaces the page's form as one undoable
+  change. Signing in or creating a free CraftForms account happens on the way when needed.
+  Needs craftforms.app's new form-building endpoint; with an older server it offers your
+  existing forms instead.
+- **Videos from YouTube and Vimeo, light and privacy-friendly.** The page shows a poster saved
+  in your site and a play button, and loads nothing from YouTube or Vimeo until a visitor
+  presses play (then from youtube-nocookie.com; Vimeo with do-not-track). Visitors who haven't
+  allowed embedded content are asked first, in the video's own frame: Play video, Always allow
+  videos, or Watch on YouTube. It works with the cookie banner, and without JavaScript the
+  poster is a link to the video.
+  - Blog posts: a new **Video** block. Paste a link; set the title on the poster, the shape
+    (Shorts are tall), a start time and a caption. A link pasted on its own line becomes a
+    Video block, and the Embed block's YouTube and Vimeo videos (which couldn't play) turn
+    into one.
+  - Pages: page editor → ⋯ → **Add video…**, then click where it goes, as with forms
+    ("Instead of it" replaces an old embed or an empty box). The **Videos** panel (the footer
+    link "N videos on this page") changes or removes a video.
+  - Tracking & consent → **Videos**: **Switch to light player** turns the site's YouTube and
+    Vimeo iframes into light players, and **Ask before playing a video** sets what a click
+    does when the cookie banner is off.
+  - A `<div data-craftpages-video="…">` written by hand or by your AI client gets its poster
+    when you save or publish. AI clients get a guide for it.
+- Publishing with **Let browsers keep styles, fonts and images for a year** (Project settings →
+  Speed): scripts get `?v=…` in their address, which changes whenever the script does. A
+  changed script used to reach returning visitors up to an hour after the page that needs
+  it; now both arrive together. The script files keep their names and paths, and the folder
+  stays as written. Sites with this setting on show something to publish once.
+- **Publish to Neocities.** App settings → Deploy connections → **Add Neocities…**: paste the
+  site's API key (Neocities → Settings → your site → API key). Publishing uploads only what
+  changed and never deletes files CraftPages didn't upload. On free sites, files Neocities
+  doesn't take (video, `.htaccess`) are skipped and named; `404.html` also goes up as
+  Neocities' `not_found.html`. See the wiki: Publishing to a web host → Neocities.
+- **Publish to statichost.eu.** App settings → Deploy connections → **Add statichost.eu…**: the
+  site name and an API token (builder.statichost.eu → Account). Each publish sends the whole
+  site as one zip, the way statichost.eu's own tool does; `_redirects` and `_headers` go
+  along. See the wiki: Publishing to a web host → statichost.eu.
+- Tracking & consent: the sections have room between them again, and the list of what your
+  pages load no longer runs into the box under it.
+- **Site details.** Project settings → **Site details**: your business's name, phone, email,
+  address, opening hours and social profiles, kept in one place. **Use these** fills the
+  form from what your site already shows (`tel:` and `mailto:` links, profile links,
+  `og:site_name`, `<address>`). CraftPages then finds where your pages show each value, and
+  **Mark** keeps those places up to date. Change the phone number once, and every page that
+  shows it is rewritten, in shared parts and single pages alike: the text (even inside a
+  sentence or "© 2026 …"), the `tel:` and `mailto:` links, and links to your profiles. The
+  hours are written in each page's language, or as your pages already write them. You can
+  also pick a type (LocalBusiness, Restaurant, Store…) to write the home page's structured
+  data from these details. Every change can be undone.
+- **Responsive images** (Project settings → Speed). Each JPEG, PNG or WebP on your pages also
+  goes up in smaller widths (480 to 2400 px) and as AVIF and WebP. The page offers them with
+  `srcset` and a `<picture>`, so phones download an image the size of their screen in the
+  smallest format they read. Your files stay as they are: the copies are made at publish,
+  kept between publishes (only new or changed images are encoded), and cached by browsers for
+  a year. Images keep the size they're shown at. If your CSS picks images by their parent
+  (`.card > img`), the images get smaller sizes only, so those rules still match.
+- **Custom domains for Workers.** Project settings → Publishing → **Custom domains** (one
+  per line, e.g. `example.com` and `www.example.com`): attached to the Worker on every publish.
+  When a domain still has old DNS records pointing at a former host, the Publish screen lists
+  them and replaces them only when you confirm. After publishing, each domain is fetched, and
+  an answer like 525 is reported instead of a plain "Deployed". The API token needs Zone ·
+  Zone · Read, Zone · DNS · Edit and Zone · Workers Routes · Edit for the domain.
+- **Games and apps aren't pages.** HTML files that are browser games, apps or embeds can be
+  marked **Not a page** (Pages, or Project settings → Publishing → Not pages, with patterns
+  like `games/*/play/**`). They're still published, but left out of languages, translations,
+  the SEO check, the sitemap, search, shared parts and the language switcher. Files that look
+  like one (mostly script or a canvas, hardly any text) are labelled, aren't ticked when
+  copying pages into a language, and get no "Create" in Translations.
+- Languages:
+  - The **language switcher** no longer picks up the menu's link styles (borders, padding,
+    fonts) and no longer forces bold. Or tick **Look like the menu** to give its links the
+    menu's own class and styles. Inside a `<nav>` it's a `<div role="group">`, not a nav in a
+    nav, and in a `<ul>` menu it gets its own `<li>`. Clicking a menu now puts it after the
+    links, and clicking a link puts it next to that link, not inside it. Its dropdown style
+    and script are now files in the site (`assets/craftpages-languages.css` and `.js`), so
+    sites with a strict Content Security Policy run them too. CSS variables
+    (`--craftpages-languages-weight`, `-pad`, `-border`, `-radius`, `-shadow`) adjust it.
+  - **og:locale** is written for each language (it_IT, en_US…), with og:locale:alternate for
+    the other versions, on pages that have Open Graph tags. The locale can be set per
+    language (en_GB). The SEO check reports an og:locale that doesn't match the page's
+    language.
+  - After placing the switcher or copying pages, the app lists the pages where the switcher
+    is hidden because they have no version in another language. Translations marks them too.
+  - A translation made outside the app that is still mostly the original text now shows as
+    **To translate**, not Translated.
+- A new project in a folder named `public`, `dist`, `site` and the like is named after the
+  site (its `og:site_name`, logo or page titles), not "public".
+
 ## 1.5.3 (2026-11-10)
 
 - Forms → Insert in page: a new **Instead of it (replace)** position puts the CraftForms form

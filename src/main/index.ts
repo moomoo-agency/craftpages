@@ -27,6 +27,10 @@ if (is.dev)
       ? testProfile.slice('--cp-user-data='.length)
       : join(app.getPath('appData'), `${app.getName()} Dev`)
   )
+// A test profile keeps its log too, so a test can read what it needs (the connect URL
+// with CRAFTPAGES_NO_BROWSER) without touching the real logs folder.
+if (is.dev && testProfile)
+  app.setAppLogsPath(join(testProfile.slice('--cp-user-data='.length), 'logs'))
 
 function createWindow(): BrowserWindow {
   const { maximized, ...bounds } = initialBounds()

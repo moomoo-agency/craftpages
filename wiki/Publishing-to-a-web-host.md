@@ -1,4 +1,4 @@
-# Publishing to a web host (FTP, FTPS, SFTP)
+# Publishing to a web host (FTP, FTPS, SFTP, Neocities, statichost.eu)
 
 Any hosting that gives you an FTP or SFTP login can serve your site: shared hosting,
 cPanel, Plesk, a VPS. CraftPages uploads the site folder there, the same way it publishes to
@@ -24,6 +24,53 @@ For [Pagehaus](https://pagehaus.app), **Add Pagehaus…** fills in the server an
 against the keys Pagehaus publishes, even on the first connection. In **Project settings →
 Deploy** the folder stays empty, and the base URL becomes your
 `https://<site>.pagehaus.site/` address if the project has none.
+
+### Neocities
+
+[Neocities](https://neocities.org) has no FTP login; CraftPages publishes through its API
+instead (1.6 and later).
+
+1. In Neocities, open **Settings**, choose your site and copy its **API key**.
+2. In CraftPages, **App settings → Deploy connections → Add Neocities…**, paste the key and
+   **Add connection**. CraftPages checks the key and shows which site it belongs to
+   (`<site>.neocities.org`). One key is one site; add a connection per site.
+3. In **Project settings → Deploy**, choose it. Leave the folder empty; the base URL becomes
+   `https://<site>.neocities.org/` if the project has none.
+
+Publishing works as with any web host: only changed files go up, and files CraftPages
+didn't upload (Neocities' own `neocities.png`, say) are left alone. A few things differ:
+
+- **Free sites take web files only** (HTML, CSS, JavaScript, images, fonts, PDF and similar;
+  see Neocities' list of allowed types). Anything else, such as video or `.htaccess`, is
+  skipped, and the publish message names it. Supporter sites take any file.
+- **Your 404 page** (`404.html`) also goes up as `not_found.html`, the page Neocities shows
+  for a missing address.
+- **Redirects** aren't supported by Neocities, so CraftPages doesn't write `.htaccess` for it.
+- The publish record lives in `_craftpages/manifest.json` on the site.
+
+### statichost.eu
+
+[statichost.eu](https://www.statichost.eu) is EU static hosting. CraftPages publishes the
+way its own command-line tool does: the whole site as one upload (1.6 and later).
+
+1. On [builder.statichost.eu](https://builder.statichost.eu), create the site (any name),
+   then under **Account** create an **API token**.
+2. In CraftPages, **App settings → Deploy connections → Add statichost.eu…**: the **Site
+   name** as it appears in statichost.eu (e.g. `my-site`) and the token. The token is
+   checked when you first publish. Add a connection per site.
+3. In **Project settings → Deploy**, choose it. The base URL becomes
+   `https://<site>.statichost.page/` if the project has none; change it if your team has
+   another address or you've added your own domain there.
+
+Differences from an FTP host:
+
+- **Every publish sends the whole site**, and statichost.eu replaces what was there, so the
+  live site always matches the folder.
+- statichost.eu reads **`_redirects`** and **`_headers`** (like Cloudflare), so they go up
+  and `.htaccess` doesn't. Blog redirects and the year-long cache setting work through them.
+- Your `404.html` is its "not found" page.
+- CraftPages can't read anything back from statichost.eu, so it can't warn you when someone
+  else published there in the meantime.
 
 ## 2. Pick the site's folder
 

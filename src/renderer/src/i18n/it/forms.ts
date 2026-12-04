@@ -108,6 +108,56 @@ const messages: Translation['forms'] = {
     one: '{domain} rimosso ({count} codice di embed).',
     other: '{domain} rimosso ({count} codici di embed).'
   },
+  makeOffer: 'Il modulo di questa pagina non invia nulla: fallo funzionare',
+  makeOfferMailto:
+    'Il modulo di questa pagina apre solo il programma di posta del visitatore: fallo funzionare',
+  makeDrafts:
+    'Questa pagina ha modifiche non salvate: salvale prima, poi rendi funzionante il modulo.',
+  makeTitle: 'Rendi funzionante questo modulo',
+  makeIntro:
+    'CraftForms crea lo stesso modulo con questi campi e lo mette al posto di quello della pagina, in un’unica modifica annullabile. Gli invii arrivano per email e nel tuo account CraftForms.',
+  makeWhich: 'Quale modulo',
+  makeName: 'Nome del modulo in CraftForms',
+  makeNamePlaceholder: 'Modulo di contatto',
+  makeFields: { one: '{count} campo', other: '{count} campi' },
+  makeMailto:
+    'Oggi apre il programma di posta del visitatore (mailto:). Molti non ne hanno uno configurato, e i messaggi vanno persi.',
+  makeSignIn:
+    'Si apre il browser per accedere a CraftForms o creare un account gratuito. Poi torni qui.',
+  makeButton: 'Fallo funzionare',
+  makeButtonSignIn: 'Accedi e fallo funzionare',
+  makeWorking: 'Creazione del modulo…',
+  makeDomainAsk: 'Dove è pubblicato questo sito?',
+  makeDomainHint: 'Il modulo si carica solo a questo indirizzo, ad es. example.com.',
+  makeWebsiteLimit:
+    'Il tuo piano CraftForms non ha più siti liberi per {domain}. Passa a un piano superiore, o rimuovi in Moduli un sito che non usi più, poi riprova.',
+  makePickLimit:
+    'Il tuo piano CraftForms non ha spazio per un altro modulo. Usa uno dei tuoi moduli, o passa a un piano superiore.',
+  makePickOld:
+    'craftforms.app non può ancora creare moduli da CraftPages. Usa uno dei tuoi moduli.',
+  makePickNone:
+    'Nel tuo account non c’è ancora un modulo pubblicato. Creane uno nella dashboard di CraftForms, poi riprova.',
+  makePickLegend: 'Usa questo modulo',
+  makeUse: 'Usa questo modulo',
+  makeContinue: 'Continua',
+  makeRetry: 'Riprova',
+  makeDoneCreated: '“{form}” è nella pagina e funziona su {domain} dopo la pubblicazione.',
+  makeDoneUsed:
+    '“{form}” ha sostituito il modulo della pagina e funziona su {domain} dopo la pubblicazione.',
+  makeDoneHint:
+    'Per cambiare campi, email o messaggio di ringraziamento, modifica il modulo in CraftForms. La pagina prende le modifiche da sola.',
+  makeEdit: 'Modifica il modulo in CraftForms',
+  makeSite:
+    'Il tuo account CraftForms non ha ancora un sito per i moduli. Crealo nella dashboard (un clic, dopo aver confermato l’email), poi riprova.',
+  makeSkipped:
+    'Non creati dalla pagina: {fields}. Aggiungi i caricamenti di file nell’editor di CraftForms.',
+  makeVerify:
+    'Prima conferma la tua email: CraftForms ha inviato un link a {email}. Il tuo sito gratuito per i moduli viene creato appena lo apri, e qui si prosegue da solo.',
+  makeNextTitle: 'Poi, in CraftForms',
+  makeMore: 'Moduli pronti e impostazioni',
+  spotMoreForms: 'Prenotazioni, ordini, preventivi e altri moduli pronti sono in CraftForms:',
+  spotMoreFormsLink: 'sfogliali',
+  makeClose: 'Fatto',
   onThisPage: {
     one: '{count} modulo in questa pagina: modificalo',
     other: '{count} moduli in questa pagina: modificali'
@@ -146,7 +196,25 @@ const messages: Translation['forms'] = {
   placeFrame: 'Pagina {page}: fai clic dove va il modulo',
   loadsOnly: 'Il modulo si caricherà solo su {domain}.',
   insertHere: 'Inserisci il modulo',
-  inserting: 'Inserimento…'
+  inserting: 'Inserimento…',
+  spotTitle: 'Aggiungi un modulo',
+  spotIntro:
+    'CraftForms crea il modulo e lo aggiunge alla pagina in un’unica modifica annullabile. Gli invii arrivano per email e nel tuo account CraftForms.',
+  spotForm: 'Modulo',
+  spotFromPage: 'Gli stessi campi di questo modulo',
+  spotNewContact: 'Nuovo modulo di contatto',
+  spotNewNewsletter: 'Nuova iscrizione alla newsletter',
+  spotYourForms: 'I tuoi moduli',
+  spotYourFormsLater: 'I tuoi moduli compaiono qui dopo l’accesso.',
+  spotWhere: 'Dove',
+  spotStarterContact: 'Modulo di contatto',
+  spotStarterNewsletter: 'Iscrizione alla newsletter',
+  spotFieldName: 'Nome',
+  spotFieldEmail: 'Email',
+  spotFieldMessage: 'Messaggio',
+  spotFieldsHint: 'Campi, email e messaggio di ringraziamento si cambiano poi in CraftForms.',
+  spotButton: 'Aggiungi modulo',
+  spotButtonSignIn: 'Accedi e aggiungi modulo'
 }
 
 export default messages

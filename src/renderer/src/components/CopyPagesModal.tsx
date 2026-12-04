@@ -9,6 +9,8 @@ interface Props {
   language: SiteLanguage
   /** Pages with no version in that language yet. */
   pages: string[]
+  /** Pages that look like browser games or apps: not ticked to start with. */
+  apps?: string[]
   onDone: (result: LanguagesCopy) => void
   onClose: () => void
 }
@@ -17,11 +19,12 @@ interface Props {
 export default function CopyPagesModal({
   language,
   pages,
+  apps = [],
   onDone,
   onClose
 }: Props): React.JSX.Element {
   const t = useT()
-  const [chosen, setChosen] = useState(new Set(pages))
+  const [chosen, setChosen] = useState(new Set(pages.filter((path) => !apps.includes(path))))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   /** "All" shows a dash when only some pages are ticked. */
@@ -86,6 +89,9 @@ export default function CopyPagesModal({
                   />
                   <span className="mono small">{path}</span>
                   <span className="muted small"> → {language.path + path}</span>
+                  {apps.includes(path) && (
+                    <span className="badge badge--warn">{t('languages.copyAppHint')}</span>
+                  )}
                 </label>
               </li>
             ))}

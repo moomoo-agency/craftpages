@@ -44,6 +44,8 @@ const MISSING: { id: SwitcherLook['missing']; label: Key }[] = [
 ]
 
 const VOID = new Set(['img', 'input', 'br', 'hr', 'meta', 'link', 'source', 'wbr', 'area', 'col'])
+/** A switcher goes next to these, never inside (a link in a link, a button in a button). */
+const NEXT_TO = new Set(['a', 'button', 'span', 'strong', 'em', 'li', 'label', 'svg', 'p'])
 const WIDTHS = { desktop: 1280, mobile: 390 }
 const SELECTOR = '.craftpages-languages'
 
@@ -124,7 +126,8 @@ export default function SwitcherSetup({
 
   useEffect(() => {
     let cancelled = false
-    window.api.switcherPreview(page, look, languages).then(
+    const at = mode === 'add' && picked ? { locator: picked.locator, position } : undefined
+    window.api.switcherPreview(page, look, languages, at).then(
       (html) => {
         if (cancelled) return
         setMarkup(html)
@@ -135,7 +138,7 @@ export default function SwitcherSetup({
     return () => {
       cancelled = true
     }
-  }, [page, look, languages])
+  }, [page, look, languages, mode, picked, position])
 
   // Live preview inside the page.
   useEffect(() => {
@@ -166,7 +169,8 @@ export default function SwitcherSetup({
         (next) => {
           setError(null)
           setPicked(next)
-          if (VOID.has(next.tag)) setPosition((p) => (p === 'start' || p === 'end' ? 'after' : p))
+          // Inside a menu, at its end (after its links); next to a single link or item.
+          setPosition(VOID.has(next.tag) || NEXT_TO.has(next.tag) ? 'after' : 'end')
         },
         (e) => setError(errorMessage(e))
       )
@@ -315,7 +319,10 @@ export default function SwitcherSetup({
                         type="radio"
                         name="position"
                         checked={position === option.id}
-                        disabled={option.inside && VOID.has(picked.tag)}
+                        disabled={
+                          option.inside &&
+                          (VOID.has(picked.tag) || ['a', 'button'].includes(picked.tag))
+                        }
                         onChange={() => setPosition(option.id)}
                       />
                       {t(option.label)}
@@ -400,6 +407,19 @@ export default function SwitcherSetup({
                 </Field>
               )}
             </div>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={Boolean(look.match)}
+                onChange={(e) =>
+                  setLook({ ...look, match: e.target.checked, linkClass: undefined })
+                }
+              />
+              <span>
+                {t('languages.matchMenu')}
+                <span className="muted small"> · {t('languages.matchMenuHint')}</span>
+              </span>
+            </label>
             <fieldset className="radio-list">
               <legend className="field__label">{t('languages.missingLegend')}</legend>
               {MISSING.map((option) => (

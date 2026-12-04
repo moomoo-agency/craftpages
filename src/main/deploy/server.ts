@@ -5,11 +5,14 @@ import { join, posix } from 'path'
 import { PassThrough, Readable } from 'stream'
 import { Client as FtpClient } from 'basic-ftp'
 import SftpClient from 'ssh2-sftp-client'
+import { openNeocities } from './neocities'
+import { openStatichost } from './statichost'
 import { collect, saveState, type SiteFile } from './cloudflare'
 import { optimizeSignature } from './optimize'
 import { syncHtaccess } from '../blog-generate'
 import { syncServerRules } from '../redirects-site'
 import { hostPreset } from '../../shared/hosts'
+import { isApiHost } from '../../shared/types'
 import type {
   DeployConnection,
   Deployment,
@@ -48,6 +51,19 @@ export type ServerConnection = DeployConnection & { token: string }
 /** The operations a publish needs, over FTP or SFTP alike. Paths are absolute. */
 export interface Remote {
   home: string
+  /** How messages name where the site goes (an API host's site); the host when not set. */
+  label?: string
+  /** Files this host takes (a free Neocities site: web file types only); all when not set. */
+  accepts?: (path: string) => boolean
+  /** Where the publish record lives, relative to the site's folder. */
+  manifest?: string
+  /** Files the host reads under another name: site path → name on the host (404 page). */
+  copies?: Record<string, string>
+  /**
+   * A host that takes the whole site at once (statichost.eu): every file, the publish record
+   * included, in one upload that replaces what was there.
+   */
+  publishAll?: (files: { path: string; data: Buffer }[]) => Promise<void>
   list: (dir: string) => Promise<{ name: string; dir: boolean }[]>
   /** The file's bytes, or null when there is no such file. */
   readBytes: (path: string) => Promise<Buffer | null>
@@ -282,6 +298,8 @@ export async function openRemote(
   connection: ServerConnection,
   onHostKey?: (key: string) => void
 ): Promise<Remote> {
+  if (connection.type === 'neocities') return openNeocities(connection)
+  if (connection.type === 'statichost') return openStatichost(connection)
   return connection.type === 'sftp' ? openSftp(connection, onHostKey) : openFtp(connection)
 }
 
@@ -312,8 +330,10 @@ export async function checkServer(
   }
 }
 
+const manifestOf = (remote: Remote): string => remote.manifest ?? MANIFEST
+
 async function readManifest(remote: Remote, base: string): Promise<Manifest | null> {
-  const text = await remote.readText(posix.join(base, MANIFEST))
+  const text = await remote.readText(posix.join(base, manifestOf(remote)))
   if (!text) return null
   try {
     const manifest = JSON.parse(text) as Manifest
@@ -340,7 +360,9 @@ export async function liveServerState(
     const entries = await remote.list(base).catch(() => [])
     return {
       manifest: null,
-      occupied: entries.some((entry) => !['.', '..', MANIFEST_DIR].includes(entry.name))
+      occupied: entries.some(
+        (entry) => !['.', '..', posix.dirname(manifestOf(remote))].includes(entry.name)
+      )
     }
   } finally {
     await remote.close().catch(() => null)
@@ -382,17 +404,84 @@ export async function deployServer(
   onHostKey?: (key: string) => void
 ): Promise<DeployResult> {
   onProgress({ phase: 'scan', message: 'Hashing site files…' })
-  // Apache reads redirects from .htaccess, not _redirects.
-  await syncHtaccess(root)
-  await syncServerRules(root)
-  const files = await collect(root, site, { server: true, optimize: true })
+  // Apache reads redirects from .htaccess, not _redirects (an API host reads neither).
+  if (!isApiHost(connection.type)) {
+    await syncHtaccess(root)
+    await syncServerRules(root)
+  }
+  let files = await collect(root, site, { server: true, optimize: true })
+  /** The folder's files as they are: what "changes to publish" compares against next time. */
+  const folderFiles = files
 
   onProgress({ phase: 'check', message: `Connecting to ${connection.host}…` })
   const remote = await openRemote(connection, onHostKey)
   try {
+    const where = remote.label ?? connection.host
     const base = baseOf(remote, site.deploy.remoteDir)
     const previous = (await readManifest(remote, base))?.files ?? {}
+    // Files the host refuses (a free Neocities site's file types) stay out, reported.
+    const skipped = remote.accepts ? files.filter((file) => !remote.accepts!(file.path)) : []
+    if (skipped.length) {
+      const refused = new Set(skipped)
+      files = files.filter((file) => !refused.has(file))
+    }
+    // The host's own name for a page (Neocities' not_found.html), sent alongside.
+    for (const [from, to] of Object.entries(remote.copies ?? {})) {
+      const file = files.find((f) => f.path === from)
+      if (file && !files.some((f) => f.path === to))
+        files = [...files, { ...file, path: to, from: file.from ?? file.path }]
+    }
     const local = new Map(files.map((file) => [file.path, file.hash]))
+    const newManifest = (): Manifest => ({
+      version: 1,
+      id: `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(3).toString('hex')}`,
+      at: new Date().toISOString(),
+      device: computerName(),
+      files: Object.fromEntries(local)
+    })
+    const skippedNote = skipped.length
+      ? ` Not uploaded, because ${where} doesn’t take these files: ${skipped
+          .slice(0, 5)
+          .map((file) => file.path)
+          .join(', ')}${skipped.length > 5 ? ` and ${skipped.length - 5} more` : ''}.`
+      : ''
+
+    if (remote.publishAll) {
+      // The whole site in one upload.
+      onProgress({ phase: 'upload', message: `Packing ${files.length} files…`, done: 0, total: 1 })
+      const manifest = newManifest()
+      const entries = await Promise.all(
+        files.map(async (file) => ({
+          path: file.path,
+          data: file.content ?? (await readFile(join(root, file.from ?? file.path)))
+        }))
+      )
+      entries.push({
+        path: manifestOf(remote),
+        data: Buffer.from(JSON.stringify(manifest, null, 2))
+      })
+      onProgress({ phase: 'upload', message: `Uploading the site to ${where}…`, done: 0, total: 1 })
+      await remote.publishAll(entries)
+      const url = site.baseUrl || ''
+      await saveState(
+        root,
+        folderFiles,
+        { id: manifest.id, url, branch: 'production' },
+        optimizeSignature(site.optimize, true)
+      )
+      onProgress({
+        phase: 'done',
+        message: `Published ${files.length} files to ${where}.${skippedNote}`
+      })
+      return {
+        id: manifest.id,
+        url,
+        uploaded: files.length,
+        total: files.length,
+        ...(skipped.length ? { skipped: skipped.map((file) => file.path) } : {})
+      }
+    }
+
     const changed: SiteFile[] = files
       .filter((file) => previous[file.path] !== file.hash)
       .sort((a, b) => Number(isPage(a.path)) - Number(isPage(b.path)))
@@ -435,28 +524,33 @@ export async function deployServer(
     }
 
     onProgress({ phase: 'deploy', message: 'Saving the publish record on the server…' })
-    const manifest: Manifest = {
-      version: 1,
-      id: `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(3).toString('hex')}`,
-      at: new Date().toISOString(),
-      device: computerName(),
-      files: Object.fromEntries(local)
-    }
-    await remote.ensureDir(posix.join(base, MANIFEST_DIR))
-    await remote.replace(posix.join(base, MANIFEST), Buffer.from(JSON.stringify(manifest, null, 2)))
+    const manifest = newManifest()
+    await remote.ensureDir(posix.dirname(posix.join(base, manifestOf(remote))))
+    await remote.replace(
+      posix.join(base, manifestOf(remote)),
+      Buffer.from(JSON.stringify(manifest, null, 2))
+    )
 
     const url = site.baseUrl || ''
     await saveState(
       root,
-      files,
+      folderFiles,
       { id: manifest.id, url, branch: 'production' },
       optimizeSignature(site.optimize, true)
     )
     onProgress({
       phase: 'done',
-      message: `Published to ${connection.host}${base}: ${changed.length} uploaded, ${removed.length} removed.`
+      message:
+        `Published to ${where}${base === '/' && remote.label ? '' : base}: ${changed.length} uploaded, ${removed.length} removed.` +
+        skippedNote
     })
-    return { id: manifest.id, url, uploaded: changed.length, total: files.length }
+    return {
+      id: manifest.id,
+      url,
+      uploaded: changed.length,
+      total: files.length,
+      ...(skipped.length ? { skipped: skipped.map((file) => file.path) } : {})
+    }
   } finally {
     await remote.close().catch(() => null)
   }

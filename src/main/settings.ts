@@ -1,7 +1,8 @@
 import { app, safeStorage } from 'electron'
 import { randomBytes } from 'crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'fs/promises'
-import { basename, join } from 'path'
+import { existsSync } from 'fs'
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'fs/promises'
+import { basename, dirname, join } from 'path'
 import {
   DEFAULT_LIST_PATH,
   DEFAULT_PERMALINK,
@@ -19,7 +20,10 @@ import type {
   SiteLanguage,
   SiteSettings
 } from '../shared/types'
-import { isServerConnection } from '../shared/types'
+import { isApiHost, isHostConnection, isServerConnection } from '../shared/types'
+import { neocitiesInfo } from './deploy/neocities'
+import { isStatichostSite } from './deploy/statichost'
+import { apiHost } from '../shared/hosts'
 import { log } from './log'
 import { setComputerName } from './computer-name'
 import { registerSecrets } from './redact'
@@ -262,6 +266,18 @@ export async function listConnections(): Promise<ConnectionsView> {
 export function serverFields(
   input: ConnectionInput
 ): Pick<DeployConnection, 'host' | 'port' | 'username' | 'secure' | 'keyPath'> {
+  // An API host has a fixed address; the site's name is typed (statichost.eu) or comes
+  // from the API when saving (Neocities).
+  const api = apiHost(input.type)
+  if (api) {
+    if (!api.askSiteName) return { host: api.host }
+    const site = (input.username ?? '').trim().toLowerCase()
+    if (!isStatichostSite(site))
+      throw new Error(
+        `Enter the site’s name on ${api.name}: lowercase letters, digits and dashes (e.g. my-site).`
+      )
+    return { host: api.host, username: site }
+  }
   const host = (input.host ?? '')
     .trim()
     .replace(/^(s?ftps?|ssh):\/\//i, '')
@@ -285,7 +301,7 @@ export function serverFields(
 export async function saveConnection(input: ConnectionInput): Promise<DeployConnectionView> {
   const { connections } = await getAppSettings()
   const name = input.name.trim()
-  const server = isServerConnection(input.type)
+  const server = isHostConnection(input.type)
   const accountId = server ? '' : input.accountId.trim()
   if (!name)
     throw new Error(
@@ -299,6 +315,15 @@ export async function saveConnection(input: ConnectionInput): Promise<DeployConn
   const existing = input.id ? connections.find((c) => c.id === input.id) : undefined
   if (input.id && !existing) throw new Error('That connection no longer exists.')
   const fields = server ? serverFields(input) : {}
+  if (input.type === 'neocities') {
+    // The key is checked now, and says which site it publishes to.
+    const key =
+      input.token?.trim() ||
+      (existing ? ((await readSecrets()).connectionTokens?.[existing.id] ?? '') : '')
+    if (!key)
+      throw new Error('Paste the site’s API key (Neocities → Settings → your site → API key).')
+    fields.username = (await neocitiesInfo(key)).sitename
+  }
   const connection: DeployConnection = {
     id: existing?.id ?? randomBytes(6).toString('hex'),
     type: input.type,
@@ -312,7 +337,15 @@ export async function saveConnection(input: ConnectionInput): Promise<DeployConn
   }
   if (input.token !== undefined) await setConnectionToken(connection.id, input.token.trim() || null)
   else if (!existing && !(input.type === 'sftp' && connection.keyPath))
-    throw new Error(server ? 'Enter the password.' : 'Paste the API token.')
+    throw new Error(
+      input.type === 'statichost'
+        ? 'Paste the API token (builder.statichost.eu → Account).'
+        : isApiHost(input.type)
+          ? 'Paste the API key.'
+          : server
+            ? 'Enter the password.'
+            : 'Paste the API token.'
+    )
   await saveAppSettings({
     connections: existing
       ? connections.map((c) => (c.id === connection.id ? connection : c))
@@ -335,7 +368,7 @@ export async function connectionById(id: string): Promise<DeployConnection & { t
   // An SFTP key without a passphrase needs no secret.
   if (!token && !(connection.type === 'sftp' && connection.keyPath))
     throw new Error(
-      `“${connection.name}” has no ${isServerConnection(connection.type) ? 'password' : 'API token'}. Add it in Settings.`
+      `“${connection.name}” has no ${isApiHost(connection.type) ? 'API key' : isServerConnection(connection.type) ? 'password' : 'API token'}. Add it in Settings.`
     )
   return { ...connection, token }
 }
@@ -458,7 +491,7 @@ function defaultSite(root: string): SiteSettings {
       exclude: ['.DS_Store', 'Thumbs.db', '*.bak*']
     },
     images: { maxWidth: 2400, quality: 80, pngToJpeg: true, dir: 'assets/img' },
-    optimize: { minify: false, cache: false, inlineCssKb: 0 },
+    optimize: { minify: false, cache: false, inlineCssKb: 0, responsive: false },
     editing: { codeEditor: false },
     forms: { account: '', accountHint: '', domain: '' },
     seo: {
@@ -493,9 +526,87 @@ async function inferBaseUrl(root: string): Promise<string> {
   }
 }
 
+/** Folder names that say how a site is built, not what it's called. */
+const GENERIC_FOLDERS = new Set([
+  'public',
+  'public_html',
+  'dist',
+  'site',
+  'www',
+  'html',
+  'htdocs',
+  'build',
+  'out',
+  'output',
+  '_site',
+  'docs',
+  'web',
+  'static'
+])
+
+const decodeEntities = (text: string): string =>
+  text
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+
+const clean = (text: string | undefined): string =>
+  decodeEntities((text ?? '').replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const titleParts = (title: string): string[] =>
+  title
+    .split(/\s+[|·•—–-]\s+|\s*[|·•]\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+
+const titleOf = (html: string): string =>
+  clean(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1])
+
+/**
+ * The site's name when its folder is called something generic (`public`, `dist`): the home
+ * page's og:site_name, its logo text, the part page titles share ("Chi sono · Purple Fox",
+ * "Purple Fox · Giochi" → "Purple Fox"), the folder the generic one sits in
+ * (`purplefox/public` → purplefox), or the first part of the home page's title.
+ * The folder's own name otherwise.
+ */
+export async function inferSiteName(root: string): Promise<string> {
+  const folder = basename(root)
+  if (!GENERIC_FOLDERS.has(folder.toLowerCase())) return folder
+  const html = await readFile(join(root, 'index.html'), 'utf8').catch(() => '')
+  const siteName = html.match(
+    /<meta\b[^>]*property=["']og:site_name["'][^>]*content=["']([^"']+)["']/i
+  )?.[1]
+  if (clean(siteName)) return clean(siteName).slice(0, 80)
+  const brand = html.match(
+    /<(a|div|span|p|strong|h1)\b[^>]*class=["'][^"']*\b(logo|brand|site-title|site-name|navbar-brand)\b[^"']*["'][^>]*>([\s\S]*?)<\/\1>/i
+  )?.[3]
+  const brandText = clean(brand)
+  if (brandText && brandText.length <= 60) return brandText
+  const homeParts = titleParts(titleOf(html))
+  // A part the home page's title shares with other pages' titles.
+  const others = (await readdir(root).catch(() => [] as string[]))
+    .filter((name) => /\.html?$/i.test(name) && name !== 'index.html')
+    .slice(0, 8)
+  for (const name of others) {
+    const parts = titleParts(titleOf(await readFile(join(root, name), 'utf8').catch(() => '')))
+    const shared = homeParts.find((part) => parts.includes(part))
+    if (shared && shared.length <= 60 && parts.length > 1) return shared
+  }
+  const parent = basename(dirname(root))
+  if (parent && parent !== '/' && parent !== '.' && !GENERIC_FOLDERS.has(parent.toLowerCase()))
+    return parent
+  return homeParts[0] && homeParts[0].length <= 60 ? homeParts[0] : folder
+}
+
 /** What a connection points at, the same on every computer. */
 export const connectionHint = (connection: DeployConnection): string =>
-  isServerConnection(connection.type)
+  isHostConnection(connection.type)
     ? `${connection.type}:${connection.username}@${connection.host}:${connection.port ?? ''}`
     : `cloudflare:${connection.accountId}`
 
@@ -530,9 +641,15 @@ export async function getSiteSettings(root: string): Promise<SiteSettings> {
   const settings = merge(defaultSite(root), stored)
   if (!stored) {
     settings.baseUrl = await inferBaseUrl(root)
+    settings.siteName = await inferSiteName(root)
     // Kept from the first read on: the project id must stay the same (keychain, sync).
-    await writeJson(siteFile(root), settings).catch(() => null)
+    // Never for a folder that is gone (moved or deleted): the recursive mkdir would
+    // recreate its whole old path, with nothing in it but .sitecms/site.json.
+    if (existsSync(root)) await writeJson(siteFile(root), settings).catch(() => null)
   }
+  // Set up before the name was guessed: "public" (the folder) is no name for a site.
+  if (stored && settings.siteName === basename(root) && GENERIC_FOLDERS.has(basename(root)))
+    settings.siteName = await inferSiteName(root)
   // Set up before the code editor became an option: keeps it, as it always had it.
   if (stored && stored.editing?.codeEditor === undefined) settings.editing.codeEditor = true
   // Set up before Workers were supported: keeps publishing to its Pages project.
@@ -550,9 +667,12 @@ export function checkLanguages(languages: SiteLanguage[]): SiteLanguage[] {
     path: normalizeFolder(language.path),
     ...(language.blogTitle?.trim() ? { blogTitle: language.blogTitle.trim() } : {}),
     ...(language.label?.trim() ? { label: language.label.trim().slice(0, 40) } : {}),
-    ...(language.flag?.trim() ? { flag: language.flag.trim() } : {})
+    ...(language.flag?.trim() ? { flag: language.flag.trim() } : {}),
+    ...(language.locale?.trim() ? { locale: language.locale.trim().replace('-', '_') } : {})
   }))
   for (const language of out) {
+    if (language.locale && !/^[a-z]{2,3}_[A-Za-z0-9]{2,4}$/.test(language.locale))
+      throw new Error(`“${language.locale}” isn’t a locale like en_GB or pt_BR.`)
     if (!LANGUAGE_CODE.test(language.code))
       throw new Error(`“${language.code}” isn’t a language code (e.g. it, en, pt-BR).`)
     if (language.path && !LANGUAGE_FOLDER.test(language.path))
@@ -602,6 +722,24 @@ export async function saveSiteSettings(
   next.seo.defaultImage = next.seo.defaultImage.trim()
   next.seo.sitemapExclude = next.seo.sitemapExclude.map((p) => p.trim()).filter(Boolean)
   next.deploy.exclude = next.deploy.exclude.map((pattern) => pattern.trim()).filter(Boolean)
+  next.notPages = [...new Set((next.notPages ?? []).map((p) => p.trim()).filter(Boolean))]
+  next.deploy.domains = [
+    ...new Set(
+      (next.deploy.domains ?? [])
+        .map((domain) =>
+          domain
+            .trim()
+            .toLowerCase()
+            .replace(/^https?:\/\//, '')
+            .replace(/[/?#].*$/, '')
+            .replace(/\.$/, '')
+        )
+        .filter(Boolean)
+    )
+  ]
+  for (const domain of next.deploy.domains)
+    if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(domain))
+      throw new Error(`“${domain}” isn’t a domain name (e.g. example.com or www.example.com).`)
   next.optimize.inlineCssKb = Math.min(
     100,
     Math.max(0, Math.round(Number(next.optimize.inlineCssKb) || 0))

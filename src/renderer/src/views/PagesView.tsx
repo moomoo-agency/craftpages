@@ -5,6 +5,8 @@ import { addressOfFile, fileOfPath } from '../../../shared/blog-urls'
 import { ListSearch, NoMatches, Pagination } from '../components/ListControls'
 import { useFilteredList } from '../lib/list'
 import { useT } from '../i18n'
+import { errorMessage } from '../lib/api'
+import { Notice } from '../components/Field'
 import { languageName, languageOfPath } from '../../../shared/languages'
 import type { SiteLanguage, SyncPresence, Workspace } from '../../../shared/types'
 
@@ -71,6 +73,12 @@ export default function PagesView({
   const [viewing, setViewing] = useState<string | null>(null)
   /** Files of posts' pages, to tell a post from a list page. */
   const [postFiles, setPostFiles] = useState<Set<string>>(new Set())
+  const [notPageError, setNotPageError] = useState<string | null>(null)
+  /** Marks a file as not a page (or a page again); the workspace comes back rescanned. */
+  const setNotPage = (path: string, notPage: boolean): void => {
+    setNotPageError(null)
+    window.api.setNotPage(path, notPage).catch((e) => setNotPageError(errorMessage(e)))
+  }
   // The home page first: it's the page people come to edit most. On a site with languages,
   // each language's pages stay together (in the languages' order), its home page first.
   const pages = useMemo(() => {
@@ -225,6 +233,23 @@ export default function PagesView({
               {t('pages.publishOff')}
             </span>
           )}
+          {entry.looksLikeApp && (
+            <>
+              <span className="badge badge--warn" title={t('pages.looksLikeAppTip')}>
+                {t('pages.looksLikeApp')}
+              </span>
+              <button
+                className="link small"
+                title={t('pages.markNotPageTip')}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setNotPage(entry.path, true)
+                }}
+              >
+                {t('pages.markNotPage')}
+              </button>
+            </>
+          )}
         </td>
         <td className="muted list__address" title={entry.path}>
           {addressOfFile(entry.path)}
@@ -298,6 +323,45 @@ export default function PagesView({
         </>
       )}
       <Pagination page={list.page} pages={list.pages} total={list.matched} onPage={list.setPage} />
+      {notPageError && (
+        <div role="alert">
+          <Notice kind="error">{notPageError}</Notice>
+        </div>
+      )}
+      {workspace.notPages.length > 0 && (
+        <details className="pages-blog" open={!!list.query}>
+          <summary>
+            {t('pages.notPages', { count: workspace.notPages.length })}
+            <span className="muted"> · {t('pages.notPagesHint')}</span>
+          </summary>
+          <table className="list">
+            <thead>
+              <tr>
+                <th scope="col">{t('app.colTitle')}</th>
+                <th scope="col">{t('app.colAddress')}</th>
+                <th scope="col">
+                  <span className="visually-hidden">{t('languages.colActions')}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {workspace.notPages.map((entry) => (
+                <tr key={entry.path}>
+                  <td>{entry.title || entry.path}</td>
+                  <td className="muted list__address" title={entry.path}>
+                    {addressOfFile(entry.path)}
+                  </td>
+                  <td>
+                    <button className="link small" onClick={() => setNotPage(entry.path, false)}>
+                      {t('pages.makePage')}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
     </>
   )
 }

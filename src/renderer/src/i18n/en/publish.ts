@@ -10,6 +10,7 @@ export default {
   titleAnyPages: 'Publish to Cloudflare Pages',
   titleCloudflare: 'Publish to Cloudflare',
   titleServer: 'Publish to the server folder {dir}',
+  titleHost: 'Publish to {site}',
   checking: 'Checking files…',
   deployPreview: 'Deploy preview',
   publishProduction: 'Publish to the live site',
@@ -19,6 +20,8 @@ export default {
     'Only files whose content changed are uploaded. A preview deploy gets its own URL and leaves the live site as it is.',
   hintServer:
     'Only files that changed since the last publish are uploaded, then files you deleted are removed. Files on the server that CraftPages didn’t upload are left alone.',
+  hintWholeSite:
+    'The whole site goes up in one upload and replaces what was there, so the live site always matches this folder.',
   progressLabel: 'Deploy progress',
   deployedTo: 'Deployed to {url}',
   rolledBack: 'Production rolled back to {id}.',
@@ -134,5 +137,15 @@ export default {
   } satisfies Msg,
   fileAdded: '(new)',
   fileRemoved: '(removed)',
-  fewerFiles: 'Show fewer'
+  fewerFiles: 'Show fewer',
+  domainProxied: 'through Cloudflare',
+  domainReplaceAsk:
+    'Delete these records so {domain} points at the Worker? Whatever they point at stops getting visitors from this name.',
+  domainReplaceConfirm: 'Delete and attach',
+  domainReplace: {
+    one: 'Replace this record…',
+    other: 'Replace these {count} records…'
+  } satisfies Msg,
+  domainWorking: 'Working…',
+  domainCheck: 'Check again'
 } satisfies Record<string, Msg>

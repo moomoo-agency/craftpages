@@ -6,7 +6,10 @@
   font-weight: 400;
   font-display: swap;
   src: url(./fonts/young-serif-latin-ext-400.woff2) format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
 }
 
 @font-face {
@@ -15,7 +18,9 @@
   font-weight: 400;
   font-display: swap;
   src: url(./fonts/young-serif-latin-400.woff2) format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 /* Young Serif has no Cyrillic: Vollkorn SemiBold, sturdy and soft-edged like it, sets
@@ -865,6 +870,11 @@ textarea {
   font-weight: 600;
 }
 
+/* A list or its pages, then the box that explains it. */
+.panel__body > :is(table, .pagination) + .explainer {
+  margin-top: 18px;
+}
+
 .panel__body > .explainer:last-child {
   margin-bottom: 0;
 }
@@ -1622,6 +1632,56 @@ textarea.mono {
   color: var(--muted);
   font-size: 12.5px;
   overflow-wrap: anywhere;
+}
+
+.videos-section {
+  display: grid;
+  gap: 16px;
+}
+
+.videos-section > *,
+.videos-section .notice p {
+  margin: 0;
+}
+
+.videos-section .notice {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.videos-section .field__hint {
+  margin: 4px 0 0;
+}
+
+.video-item {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.video-item legend {
+  max-width: 100%;
+  padding: 0 4px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-item .field__hint {
+  margin: 0;
+}
+
+.video-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .side-panel .explainer {
@@ -3581,6 +3641,18 @@ input[type='checkbox'] {
   width: 100%;
 }
 
+.editor-canvas .cp-video-preview .cp-video {
+  margin: 0;
+}
+
+.editor-canvas .cp-video__poster {
+  cursor: default;
+}
+
+.editor-canvas .cp-video__caption {
+  margin-top: 0.5em;
+}
+
 .editor-canvas .cp-gist__error {
   margin: 8px 0 0;
   color: var(--danger);
@@ -4036,7 +4108,8 @@ div.media-card:has(.media-card__open:hover) {
 }
 
 /* Site search */
-.search-view {
+.search-view,
+.consent-view {
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -6086,4 +6159,134 @@ div.media-card:has(.media-card__open:hover) {
 
 .computer-name input {
   max-width: 360px;
+}
+
+/* Project settings → Site details */
+.details__hours-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.details__hours-row input[type='time'] {
+  width: auto;
+  flex: 0 0 auto;
+}
+.details__actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.details__actions .link {
+  margin-left: 8px;
+}
+.details__places ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.details__code pre {
+  white-space: pre-wrap;
+  max-height: 320px;
+  overflow: auto;
+}
+
+/* "Make this a working form": the page form's fields, as CraftForms will build them. */
+.make-form__fields {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.make-form__fields li {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.make-form__type {
+  flex: 0 0 28px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.make-form__pick {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+/* ---------- Page editor: right-click menu (spots) ---------- */
+.spot-menu {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  min-width: 240px;
+  max-width: 340px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.14);
+}
+.spot-menu__title {
+  overflow: hidden;
+  padding: 4px 10px 6px;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spot-menu__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.spot-menu__item.is-separated {
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 6px 6px;
+  padding-top: 10px;
+}
+.spot-menu__item:hover:not(:disabled),
+.spot-menu__item:focus-visible {
+  background: var(--surface-2);
+  outline-offset: -2px;
+}
+.spot-menu__item:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.spot-menu__hint {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.make-form__next {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.make-form__next p {
+  margin: 0;
+}
+.make-form__next .panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 4px 0 0;
 }

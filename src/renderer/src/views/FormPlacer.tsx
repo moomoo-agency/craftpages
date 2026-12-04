@@ -1,8 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Notice } from '../components/Field'
-import { useT, type Key } from '../i18n'
-import { errorMessage } from '../lib/api'
-import type { FormPosition, FormsForm, PickedElement, PointSession } from '../../../shared/types'
+import { useEffect, useMemo, useState } from 'react'
+import { useT } from '../i18n'
+import Placer from './Placer'
+import type { FormsForm } from '../../../shared/types'
 
 interface Props {
   form: FormsForm
@@ -12,23 +11,7 @@ interface Props {
   onCancel: () => void
 }
 
-const POSITIONS: { id: FormPosition; label: Key; inside?: boolean }[] = [
-  { id: 'replace', label: 'forms.positionReplace' },
-  { id: 'after', label: 'forms.positionAfter' },
-  { id: 'before', label: 'forms.positionBefore' },
-  { id: 'end', label: 'forms.positionEnd', inside: true },
-  { id: 'start', label: 'forms.positionStart', inside: true }
-]
-const VOID = new Set(['img', 'input', 'br', 'hr', 'meta', 'link', 'source', 'wbr', 'area', 'col'])
-const WIDTH = 1280
-
-const escape = (text: string): string =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
-/**
- * Where a form goes, on the real page: click a spot, see a stand-in card there,
- * insert. The card is only for placing; the page gets the CraftForms snippet.
- */
+/** Where a form goes, on the real page; the page gets the CraftForms snippet. */
 export default function FormPlacer({
   form,
   domain,
@@ -37,46 +20,8 @@ export default function FormPlacer({
   onCancel
 }: Props): React.JSX.Element {
   const t = useT()
-  const [page, setPage] = useState(pages.includes('index.html') ? 'index.html' : pages[0])
-  const [session, setSession] = useState<PointSession | null>(null)
-  const [ready, setReady] = useState(false)
-  const [picked, setPicked] = useState<PickedElement | null>(null)
-  const [position, setPosition] = useState<FormPosition>('after')
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [fit, setFit] = useState({ scale: 1, height: 600 })
   /** The form's own markup and styles, shown in place; the dashed card until it arrives (or if it can't). */
   const [markup, setMarkup] = useState<string | null>(null)
-  const stage = useRef<HTMLDivElement>(null)
-  const frame = useRef<HTMLIFrameElement>(null)
-  const sessionRef = useRef(session)
-  useEffect(() => {
-    sessionRef.current = session
-  })
-
-  useEffect(() => {
-    let cancelled = false
-    window.api.startPointing(page).then(
-      (next) => !cancelled && setSession(next),
-      (e) => setError(errorMessage(e))
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [page])
-
-  useLayoutEffect(() => {
-    const element = stage.current
-    if (!element) return
-    const measure = (): void => {
-      const scale = Math.min(1, (element.clientWidth - 24) / WIDTH)
-      setFit({ scale, height: (element.clientHeight - 24) / scale })
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
 
   useEffect(() => {
     let live = true
@@ -89,157 +34,32 @@ export default function FormPlacer({
     }
   }, [form.id])
 
-  // The form (or a stand-in card) shown in place while choosing.
-  useEffect(() => {
-    if (!ready) return
-    const post = (message: Record<string, unknown>): void =>
-      frame.current?.contentWindow?.postMessage({ target: 'sitecms', ...message }, '*')
-    const card =
-      `<div style="margin:16px 0;padding:28px 20px;border:2px dashed #2f6fed;border-radius:10px;` +
-      `background:rgba(47,111,237,.06);font:15px/1.5 system-ui,sans-serif;color:#1d3c7a;text-align:center">` +
-      `<strong>${escape(form.title)}</strong><br><small>${escape(t('forms.cardNote', { domain }))}</small></div>`
-    post({ type: 'marks', marks: picked ? [{ n: picked.n, label: t('forms.markLabel') }] : [] })
-    post({ type: 'preview-insert', n: picked?.n ?? null, position, html: markup ?? card })
-  }, [ready, picked, position, form.title, domain, markup, t])
-
-  useEffect(() => {
-    const onMessage = (event: MessageEvent): void => {
-      if (event.source !== frame.current?.contentWindow) return
-      const data = event.data as { source?: string; type?: string; n?: number }
-      if (data?.source !== 'sitecms') return
-      if (data.type === 'ready') setReady(true)
-      if (data.type !== 'picked' || typeof data.n !== 'number') return
-      const key = sessionRef.current?.key
-      if (!key) return
-      window.api.pointAt(key, data.n).then(
-        (next) => {
-          setError(null)
-          setPicked(next)
-          // A template's own <form> is usually what the new form takes the place of.
-          if (next.tag === 'form') setPosition('replace')
-          else
-            setPosition((p) =>
-              p === 'replace' || (VOID.has(next.tag) && (p === 'start' || p === 'end'))
-                ? 'after'
-                : p
-            )
-        },
-        (e) => setError(errorMessage(e))
-      )
-    }
-    window.addEventListener('message', onMessage)
-    return () => window.removeEventListener('message', onMessage)
-  }, [])
-
-  const switchPage = (next: string): void => {
-    setSession(null)
-    setReady(false)
-    setPicked(null)
-    setPage(next)
-  }
-
-  const widen = async (): Promise<void> => {
-    if (!session || picked?.parent == null) return
-    const next = await window.api.pointAt(session.key, picked.parent)
-    setPicked(next)
-    if (next.tag === 'form') setPosition('replace')
-  }
-
-  const insert = async (): Promise<void> => {
-    if (!picked) return
-    setBusy(true)
-    setError(null)
-    try {
-      onDone(await window.api.insertForm(page, picked.locator, position, form.id, domain))
-    } catch (e) {
-      setError(errorMessage(e))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const texts = useMemo(
+    () => ({
+      title: t('forms.placeTitle', { form: form.title }),
+      whereTitle: t('forms.whereTitle'),
+      whereHint: t('forms.whereHint'),
+      positionLegend: t('forms.positionLegend'),
+      markLabel: t('forms.markLabel'),
+      frameTitle: (page: string) => t('forms.placeFrame', { page }),
+      insert: t('forms.insertHere'),
+      note: t('forms.loadsOnly', { domain })
+    }),
+    [t, form.title, domain]
+  )
 
   return (
-    <div className="pointer search-setup">
-      <div className="search-setup__stage-wrap">
-        <div className="search-setup__toolbar">
-          <select
-            value={page}
-            onChange={(e) => switchPage(e.target.value)}
-            aria-label={t('forms.pageSelect')}
-          >
-            {pages.map((path) => (
-              <option key={path} value={path}>
-                {path}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="search-setup__stage" ref={stage}>
-          {session ? (
-            <iframe
-              key={session.key}
-              ref={frame}
-              src={session.url}
-              title={t('forms.placeFrame', { page })}
-              sandbox="allow-scripts"
-              style={{ width: WIDTH, height: fit.height, transform: `scale(${fit.scale})` }}
-            />
-          ) : (
-            <p className="muted">{t('common.loading')}</p>
-          )}
-        </div>
-      </div>
-
-      <aside className="pointer__panel">
-        <header>
-          <h2 className="search-setup__title">{t('forms.placeTitle', { form: form.title })}</h2>
-          <button className="btn btn--ghost btn--small" onClick={onCancel}>
-            {t('common.cancel')}
-          </button>
-        </header>
-        <div className="pointer__prompt">
-          <strong>{t('forms.whereTitle')}</strong>
-          <p className="muted small">{t('forms.whereHint')}</p>
-        </div>
-        {picked && (
-          <>
-            <div className="pointer__pick">
-              <span className="mono">{picked.locator.hint}</span>
-              <div className="pointer__pick-actions">
-                <button className="link" disabled={picked.parent == null} onClick={widen}>
-                  {t('forms.selectParent')}
-                </button>
-              </div>
-            </div>
-            <fieldset className="radio-list">
-              <legend className="field__label">{t('forms.positionLegend')}</legend>
-              {POSITIONS.map((option) => (
-                <label key={option.id} className="check">
-                  <input
-                    type="radio"
-                    name="form-position"
-                    checked={position === option.id}
-                    disabled={option.inside && VOID.has(picked.tag)}
-                    onChange={() => setPosition(option.id)}
-                  />
-                  {t(option.label)}
-                </label>
-              ))}
-            </fieldset>
-          </>
-        )}
-        <p className="muted small">{t('forms.loadsOnly', { domain })}</p>
-        {error && (
-          <div role="alert">
-            <Notice kind="error">{error}</Notice>
-          </div>
-        )}
-        <div className="setup-actions">
-          <button className="btn btn--primary" disabled={!picked || busy} onClick={insert}>
-            {busy ? t('forms.inserting') : t('forms.insertHere')}
-          </button>
-        </div>
-      </aside>
-    </div>
+    <Placer
+      texts={texts}
+      pages={pages}
+      markup={markup}
+      cardNote={t('forms.cardNote', { domain })}
+      replaceTags={['form']}
+      onInsert={(page, locator, position) =>
+        window.api.insertForm(page, locator, position, form.id, domain)
+      }
+      onDone={onDone}
+      onCancel={onCancel}
+    />
   )
 }

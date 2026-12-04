@@ -1,0 +1,147 @@
+/* CraftPages video player (craftpages-video.js). https://github.com/craftpages (GPL-3.0) */
+.cp-video {
+  margin-left: 0;
+  margin-right: 0;
+}
+.cp-video__frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--cp-video-ratio, 16/9);
+  overflow: hidden;
+  border-radius: var(--craftpages-video-radius, 0);
+  background: #0f0f0f;
+  color: #fff;
+}
+.cp-video__poster {
+  position: absolute;
+  inset: 0;
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cp-video__poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  margin: 0;
+}
+.cp-video__play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 68px;
+  height: 48px;
+  margin: -24px 0 0 -34px;
+  border-radius: 14px;
+  background: var(--craftpages-video-play, rgba(15, 15, 15, 0.82));
+  transition: background 0.15s;
+}
+.cp-video__play::after {
+  content: '';
+  position: absolute;
+  left: 27px;
+  top: 14px;
+  border-style: solid;
+  border-width: 10px 0 10px 17px;
+  border-color: transparent transparent transparent #fff;
+}
+.cp-video__poster:hover .cp-video__play,
+.cp-video__poster:focus-visible .cp-video__play {
+  background: #f00;
+}
+.cp-video[data-provider='vimeo'] .cp-video__poster:hover .cp-video__play,
+.cp-video[data-provider='vimeo'] .cp-video__poster:focus-visible .cp-video__play {
+  background: #1ab7ea;
+}
+.cp-video__poster:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -6px;
+}
+.cp-video__title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: 12px 16px 28px;
+  font:
+    600 15px/1.35 system-ui,
+    sans-serif;
+  background: linear-gradient(rgba(0, 0, 0, 0.6), transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cp-video__frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.cp-video__ask {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  text-align: center;
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+  background: rgba(15, 15, 15, 0.88);
+  color: #fff;
+}
+.cp-video__ask p {
+  margin: 0;
+  max-width: 34em;
+}
+.cp-video__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.cp-video__ask button,
+.cp-video__ask a {
+  font:
+    600 14px/1.2 system-ui,
+    sans-serif;
+  padding: 9px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid #fff;
+  background: #fff;
+  color: #111;
+  text-decoration: none;
+}
+.cp-video__ask .cp-video__quiet {
+  background: transparent;
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.cp-video__ask button:focus-visible,
+.cp-video__ask a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@media (max-width: 420px) {
+  .cp-video__ask {
+    font-size: 13px;
+    gap: 8px;
+  }
+  .cp-video__ask button,
+  .cp-video__ask a {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+}
+.cp-video figcaption {
+  margin-top: 0.5em;
+}

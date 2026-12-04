@@ -9,6 +9,7 @@ const messages: Translation['publish'] = {
   titleAnyPages: 'Публікація в Cloudflare Pages',
   titleCloudflare: 'Публікація в Cloudflare',
   titleServer: 'Публікація в папку на сервері {dir}',
+  titleHost: 'Опублікувати на {site}',
   checking: 'Перевірка файлів…',
   deployPreview: 'Деплой попереднього перегляду',
   publishProduction: 'Опублікувати на робочий сайт',
@@ -18,6 +19,8 @@ const messages: Translation['publish'] = {
     'Завантажуються лише файли зі зміненим вмістом. Деплой попереднього перегляду отримує власний URL і не змінює робочий сайт.',
   hintServer:
     'Завантажуються лише файли, змінені з минулої публікації, потім видаляються ті, які ви видалили. Файли на сервері, які завантажив не CraftPages, не чіпаються.',
+  hintWholeSite:
+    'Весь сайт завантажується одним разом і замінює те, що там було, тож живий сайт завжди відповідає цій папці.',
   progressLabel: 'Перебіг деплою',
   deployedTo: 'Розгорнуто на {url}',
   rolledBack: 'Продакшн повернуто до {id}.',
@@ -150,7 +153,19 @@ const messages: Translation['publish'] = {
   },
   fileAdded: '(новий)',
   fileRemoved: '(видалено)',
-  fewerFiles: 'Показати менше'
+  fewerFiles: 'Показати менше',
+  domainProxied: 'через Cloudflare',
+  domainReplaceAsk:
+    'Видалити ці записи, щоб {domain} вказував на Worker? Те, на що вони вказують, перестане отримувати відвідувачів із цього імені.',
+  domainReplaceConfirm: 'Видалити й підключити',
+  domainReplace: {
+    one: 'Замінити цей запис…',
+    few: 'Замінити ці {count} записи…',
+    many: 'Замінити ці {count} записів…',
+    other: 'Замінити ці {count} записи…'
+  },
+  domainWorking: 'Виконується…',
+  domainCheck: 'Перевірити ще раз'
 }
 
 export default messages

@@ -147,6 +147,26 @@ const messages: Translation['post'] = {
     'L’articolo conserva la copia scaricata qui. Aggiorna per avere l’ultima versione del gist.',
   gistPinnedHelp: 'Il link indica una revisione, quindi l’aggiornamento resta su quella versione.',
   gistEmpty: 'Questo gist non ha file.',
+  videoTitle: 'Video',
+  videoDescription:
+    'Un video di YouTube o Vimeo. La pagina non carica nulla da quei siti finché il lettore non preme play.',
+  videoInstructions:
+    'Incolla un link di YouTube o Vimeo. L’anteprima viene salvata nel tuo sito e il video si riproduce da youtube-nocookie.com.',
+  videoUrl: 'Link del video',
+  videoEmbed: 'Incorpora',
+  videoReplace: 'Sostituisci il video',
+  videoPanel: 'Video',
+  videoPosterTitle: 'Titolo sull’anteprima',
+  videoPosterTitleHelp:
+    'È anche il nome del player per i lettori di schermo. Lascia vuoto per non mostrarlo.',
+  videoRatio: 'Formato',
+  videoStart: 'Inizia da',
+  videoStartHelp: 'Secondi o minuti:secondi, es. 1:30.',
+  videoStartInvalid: 'Scrivi l’inizio in secondi o minuti:secondi, es. 1:30.',
+  videoRefresh: 'Riprendi l’anteprima da {site}',
+  videoPrivacyHelp:
+    'A chi non ha consentito i contenuti incorporati viene chiesto prima di riprodurre il video.',
+  videoCaption: 'Aggiungi una didascalia',
   formTitle: 'Modulo',
   formDescription: 'Un modulo dal tuo account CraftForms: contatto, prenotazione o ordine.',
   formInstructions:

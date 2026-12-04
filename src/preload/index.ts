@@ -107,8 +107,8 @@ const api: Api = {
   originalText: (path, selector) => ipcRenderer.invoke('languages:original', path, selector),
   sourceChanges: (path) => ipcRenderer.invoke('languages:changes', path),
   switcherState: () => ipcRenderer.invoke('switcher:state'),
-  switcherPreview: (path, look, languages) =>
-    ipcRenderer.invoke('switcher:preview', path, look, languages),
+  switcherPreview: (path, look, languages, at) =>
+    ipcRenderer.invoke('switcher:preview', path, look, languages, at),
   placeSwitcher: (path, locator, position, scope, look) =>
     ipcRenderer.invoke('switcher:place', path, locator, position, scope, look),
   restyleSwitchers: (look) => ipcRenderer.invoke('switcher:restyle', look),
@@ -118,8 +118,15 @@ const api: Api = {
   getSitemapStatus: () => ipcRenderer.invoke('seo:sitemap:status'),
   getUnpublished: () => ipcRenderer.invoke('deploy:unpublished'),
   setPublished: (path, published) => ipcRenderer.invoke('deploy:set-published', path, published),
+  setNotPage: (path, notPage) => ipcRenderer.invoke('pages:set-not-page', path, notPage),
+  replaceDomainRecords: (hostname) => ipcRenderer.invoke('deploy:domain:replace', hostname),
+  checkDomain: (hostname) => ipcRenderer.invoke('deploy:domain:check', hostname),
   saveRobots: (text) => ipcRenderer.invoke('seo:robots:save', text),
   getSiteIdentity: () => ipcRenderer.invoke('seo:identity:get'),
+  getSiteDetails: () => ipcRenderer.invoke('details:get'),
+  markSiteDetails: (keys) => ipcRenderer.invoke('details:mark', keys),
+  saveSiteDetails: (details) => ipcRenderer.invoke('details:save', details),
+  unmarkSiteDetail: (key) => ipcRenderer.invoke('details:unmark', key),
   addSiteIdentity: (identity) => ipcRenderer.invoke('seo:identity:add', identity),
 
   getBlogSetup: () => ipcRenderer.invoke('blog:setup'),
@@ -148,6 +155,15 @@ const api: Api = {
   regenerateBlog: () => ipcRenderer.invoke('posts:regenerate'),
   importImageData: (name, data) => ipcRenderer.invoke('image:import-data', name, data),
   fetchGist: (url) => ipcRenderer.invoke('gist:fetch', url),
+  fetchVideo: (url, ratio) => ipcRenderer.invoke('video:fetch', url, ratio),
+  videoState: () => ipcRenderer.invoke('video:state'),
+  convertVideoIframes: () => ipcRenderer.invoke('video:convert-iframes'),
+  setVideoAsk: (ask) => ipcRenderer.invoke('video:set-ask', ask),
+  pageVideos: (path) => ipcRenderer.invoke('video:page', path),
+  updatePageVideo: (path, index, edit) => ipcRenderer.invoke('video:update', path, index, edit),
+  removePageVideo: (path, index) => ipcRenderer.invoke('video:remove', path, index),
+  insertVideo: (path, locator, position, info, caption) =>
+    ipcRenderer.invoke('video:insert', path, locator, position, info, caption),
   listFormsAccounts: () => ipcRenderer.invoke('forms:accounts'),
   connectFormsAccount: () => ipcRenderer.invoke('forms:connect'),
   cancelFormsConnect: () => ipcRenderer.invoke('forms:cancel-connect'),
@@ -169,6 +185,9 @@ const api: Api = {
   changeEmbedWebsite: (path, index, domain) =>
     ipcRenderer.invoke('forms:change-website', path, index, domain),
   releaseFormsWebsite: (domain) => ipcRenderer.invoke('forms:release-website', domain),
+  pageForms: (path) => ipcRenderer.invoke('forms:page-forms', path),
+  pageSpot: (path, n, tag) => ipcRenderer.invoke('page:spot', path, n, tag),
+  placeCraftForm: (path, target, choice) => ipcRenderer.invoke('forms:place', path, target, choice),
   formPreviewMarkup: (formId) => ipcRenderer.invoke('forms:preview-markup', formId),
   insertForm: (path, locator, position, formId, domain) =>
     ipcRenderer.invoke('forms:insert', path, locator, position, formId, domain),

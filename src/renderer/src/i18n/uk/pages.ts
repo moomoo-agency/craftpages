@@ -15,6 +15,28 @@ const messages: Translation['pages'] = {
   viewportTablet: 'Планшет',
   viewportMobile: 'Телефон',
   openInBrowser: 'Відкрити в браузері',
+  videoAddAction: 'Додати відео…',
+  videoAddDrafts: 'Спершу збережіть або скасуйте зміни на цій сторінці.',
+  videoAddTitle: 'Додати відео',
+  videoAddIntro:
+    'Відео з YouTube або Vimeo як легкий плеєр: сторінка показує обкладинку, збережену на вашому сайті, і нічого не завантажує з YouTube чи Vimeo, доки відвідувач не натисне «Відтворити». Тих, хто не дозволив вбудований вміст, спершу запитають.',
+  videoLink: 'Посилання на YouTube або Vimeo',
+  videoShape: 'Формат',
+  videoShapeHint: 'Автоматично — формат самого відео (Shorts вертикальні).',
+  videoShapeAuto: 'Автоматично',
+  videoCaption: 'Підпис (необов’язково)',
+  videoLooking: 'Шукаємо…',
+  videoNext: 'Вибрати місце',
+  videoPlaceTitle: 'Розмістити «{title}»',
+  videoWhereTitle: 'Клацніть там, де має бути відео',
+  videoWhereHint:
+    'Клацніть елемент на сторінці; відео стане поруч, усередині або замість нього (для старого вбудування чи порожнього блоку).',
+  videoPositionLegend: 'Розмістити відео',
+  videoMarkLabel: 'Відео тут',
+  videoPlaceFrame: 'Сторінка {page}: клацніть там, де має бути відео',
+  videoInsert: 'Вставити відео',
+  videoNote: 'З {site} нічого не завантажується, доки відвідувач не натисне «Відтворити».',
+  videoAdded: 'Відео додано.',
   confirmDiscardPage: 'Відкинути незбережені зміни на цій сторінці?',
   sharedBar: {
     one: '{name} є на {count} сторінці. Застосувати зміни до:',
@@ -170,7 +192,48 @@ const messages: Translation['pages'] = {
   frameRevertShort: 'Повернути',
   scopeAsk: '{name}: змінити на всіх {count} сторінках чи лише на цій?',
   sharedTag: '{name} · на {count} сторінках',
-  noindexTip: 'Додає «noindex» до сторінки'
+  noindexTip: 'Додає «noindex» до сторінки',
+  videosOnPage: {
+    one: '{count} відео на цій сторінці',
+    few: '{count} відео на цій сторінці',
+    many: '{count} відео на цій сторінці',
+    other: '{count} відео на цій сторінці'
+  },
+  videoPanel: 'Відео',
+  videoUntitled: 'Відео {n}',
+  videoNone: 'На цій сторінці немає відео.',
+  videoNoPoster:
+    'Написано вручну, ще без обкладинки. Збережіть, щоб завантажити її, або її буде додано під час публікації.',
+  videoComplete: 'Додати обкладинку',
+  videoSaving: 'Зберігаємо…',
+  videoSaved: 'Відео змінено.',
+  videoRemove: 'Видалити',
+  videoRemoveAsk: 'Видалити це відео зі сторінки?',
+  videoRemoved: 'Відео видалено.',
+  videoCaptionHint: 'Підпис редагуйте прямо на сторінці, як будь-який текст.',
+  looksLikeApp: 'Схоже на застосунок',
+  looksLikeAppTip:
+    'Здебільшого скрипт або canvas, майже без тексту: браузерна гра чи застосунок, а не сторінка.',
+  markNotPage: 'Не сторінка',
+  markNotPageTip:
+    'Публікувати лише як файл: без мов, SEO-перевірки, карти сайту, пошуку та спільних частин.',
+  notPages: 'Не сторінки ({count})',
+  notPagesHint: 'ігри, застосунки й вбудовування, що публікуються лише як файли',
+  makePage: 'Вважати сторінкою',
+  spotWhere: 'Де',
+  spotAbove: 'Над ним',
+  spotBelow: 'Під ним',
+  spotInside: 'Всередині',
+  spotInstead: 'Замість нього',
+  spotSaveFirst: 'Спершу збережіть зміни (⌘S / Ctrl+S)',
+  spotFormSettings: 'Налаштування форми…',
+  spotVideoSettings: 'Налаштування відео…',
+  spotMakeFormWork: 'Зробити цю форму робочою…',
+  spotAddForm: 'Додати форму сюди…',
+  spotAddFormHint: 'Форма звʼязку чи підписки з CraftForms',
+  spotAddVideo: 'Додати відео сюди…',
+  spotAddVideoHint: 'YouTube або Vimeo, легке й дбайливе до приватності',
+  spotVideoAdd: 'Додати відео'
 }
 
 export default messages

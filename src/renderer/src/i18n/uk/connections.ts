@@ -3,9 +3,9 @@ import type { Translation } from '../types'
 const messages: Translation['connections'] = {
   title: 'Підключення для деплою',
   descriptionKeychain:
-    'Куди публікуються сайти: акаунти Cloudflare (ваші чи клієнтів) і хостинги через FTP або SFTP. Кожен проєкт вибирає один. Токени й паролі зберігаються в системному сховищі ключів, ніколи в папці проєкту.',
+    'Куди публікуються сайти: акаунти Cloudflare (ваші чи клієнтів) і вебхостинги (FTP, SFTP, Neocities, statichost.eu). Кожен проєкт вибирає один. Токени й паролі зберігаються в системному сховищі ключів, ніколи в папці проєкту.',
   descriptionMemory:
-    'Куди публікуються сайти: акаунти Cloudflare (ваші чи клієнтів) і хостинги через FTP або SFTP. Кожен проєкт вибирає один. Системного сховища ключів не знайдено, тож токени й паролі живуть лише в пам’яті до виходу. Ніколи в папці проєкту.',
+    'Куди публікуються сайти: акаунти Cloudflare (ваші чи клієнтів) і вебхостинги (FTP, SFTP, Neocities, statichost.eu). Кожен проєкт вибирає один. Системного сховища ключів не знайдено, тож токени й паролі живуть лише в пам’яті до виходу. Ніколи в папці проєкту.',
   add: 'Додати підключення…',
   empty: 'Підключень ще немає. Додайте одне, щоб публікувати проєкти.',
   tokenSaved: 'Токен збережено',
@@ -113,6 +113,27 @@ const messages: Translation['connections'] = {
   type_cloudflare: 'Cloudflare (Workers)',
   type_sftp: 'SFTP (рекомендовано)',
   type_ftp: 'FTP / FTPS',
+  type_neocities: 'Neocities',
+  type_statichost: 'statichost.eu',
+  apiHostTitle: 'Публікація на {name}',
+  apiHostOpen: 'Відкрити {name}',
+  statichostBody:
+    'CraftPages надсилає весь сайт на statichost.eu одним завантаженням, як і його власний інструмент командного рядка, а statichost.eu замінює те, що там було. Він читає _redirects, _headers і 404.html з вашого сайту. Створіть API-токен у розділі Account на builder.statichost.eu.',
+  siteName: 'Назва сайту',
+  siteNameHint: 'Назва сайту на {name}, як у його панелі (напр. my-site). Одне з’єднання на сайт.',
+  statichostKeyHint:
+    'Зберігається у системному сховищі ключів. statichost.eu перевірить його під час першої публікації.',
+  savedStatichost:
+    '«{name}» збережено: публікує на {site}. Токен буде перевірено під час першої публікації.',
+  savedApiHost: '«{name}» збережено: публікує на {site}.',
+  apiKeySaved: 'API-ключ збережено',
+  noApiKey: 'Немає API-ключа',
+  neocitiesBody:
+    'CraftPages публікує через API Neocities, один сайт на API-ключ, і завантажує лише змінене. Безкоштовні сайти приймають тільки вебфайли (без .htaccess і відео): решту буде пропущено й названо після публікації. Ключ — у Neocities → Settings → ваш сайт → API key.',
+  apiKey: 'API-ключ',
+  apiKeyHint:
+    'Зберігається у системному сховищі ключів. Під час збереження CraftPages перевіряє його в Neocities і дізнається, якому сайту він належить.',
+  apiKeyPaste: 'Вставте API-ключ',
   namePlaceholderServer: 'Мій хостинг',
   host: 'Сервер',
   hostHint: 'З панелі керування хостингом, напр. ftp.example.com.',

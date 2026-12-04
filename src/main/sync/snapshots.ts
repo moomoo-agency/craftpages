@@ -46,7 +46,14 @@ const snapshotPath = (root: string, id: string): string =>
 const headPath = (root: string): string => join(store(root), 'head.json')
 
 /** Project data that is per-computer or rebuilt locally, so never part of a snapshot. */
-const LOCAL_DATA = new Set(['history', 'trash', STORE_DIR, 'deploy-state.json', 'sync.json'])
+const LOCAL_DATA = new Set([
+  'history',
+  'trash',
+  'cache',
+  STORE_DIR,
+  'deploy-state.json',
+  'sync.json'
+])
 
 /** This computer's name as people know it ("Vitalii's MacBook" rather than a domain). */
 export const deviceName = (): string => computerName()

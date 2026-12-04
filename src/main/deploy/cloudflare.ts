@@ -31,6 +31,10 @@ export const CONFIG_FILES = new Set(['_headers', '_redirects'])
 /** Pages Functions / advanced mode: not supported by this uploader. */
 const UNSUPPORTED = new Set(['_routes.json', '_worker.js'])
 
+/** A web host that reads _redirects and _headers (statichost.eu), by the project's connection. */
+export const readsConfigFiles = (site: SiteSettings): boolean =>
+  (site.deploy.connectionHint ?? '').startsWith('statichost:')
+
 export interface Credentials {
   accountId: string
   token: string
@@ -100,13 +104,17 @@ export async function request<T>(
         (error) => error.code === 10000 || /no access|not authorized/i.test(error.message)
       )
     const hint = denied
-      ? ` The API token is missing a permission for this: it needs Account · ${
-          url.includes('/r2/')
-            ? 'Workers R2 Storage'
-            : url.includes('/workers/')
-              ? 'Workers Scripts'
-              : 'Cloudflare Pages'
-        } · Edit on this account (Cloudflare → My Profile → API Tokens).`
+      ? url.startsWith('/zones')
+        ? ' The API token is missing a permission for this: a custom domain needs Zone · Zone · Read and Zone · DNS · Edit for that domain’s zone (Cloudflare → My Profile → API Tokens).'
+        : url.includes('/workers/domains')
+          ? ' The API token is missing a permission for this: a custom domain needs Zone · Workers Routes · Edit for that domain’s zone (Cloudflare → My Profile → API Tokens).'
+          : ` The API token is missing a permission for this: it needs Account · ${
+              url.includes('/r2/')
+                ? 'Workers R2 Storage'
+                : url.includes('/workers/')
+                  ? 'Workers Scripts'
+                  : 'Cloudflare Pages'
+            } · Edit on this account (Cloudflare → My Profile → API Tokens).`
       : ''
     throw new Error(`Cloudflare API: ${errors || `HTTP ${response.status}`}.${hint}`)
   }
@@ -290,16 +298,18 @@ export async function publishedFiles(
   { server = false }: { server?: boolean } = {}
 ): Promise<FileEntry[]> {
   const excluded = excluder(site.deploy.exclude)
+  // statichost.eu reads _redirects / _headers like Cloudflare does, and no .htaccess.
+  const apache = server && !readsConfigFiles(site)
   return (await listFiles(root)).filter((file) => {
     if (excluded(file.path)) return false
-    // Cloudflare's config files mean nothing to a server (it uses .htaccess); left out there.
-    if (server ? CONFIG_FILES.has(file.path) : UNSUPPORTED.has(file.path)) return false
-    // Dot-files are private unless they are under .well-known (or .htaccess on a server).
+    // Cloudflare's config files mean nothing to Apache (it uses .htaccess); left out there.
+    if (apache ? CONFIG_FILES.has(file.path) : UNSUPPORTED.has(file.path)) return false
+    // Dot-files are private unless they are under .well-known (or .htaccess for Apache).
     return !file.path
       .split('/')
       .some(
         (part) =>
-          part.startsWith('.') && part !== '.well-known' && !(server && part === '.htaccess')
+          part.startsWith('.') && part !== '.well-known' && !(apache && part === '.htaccess')
       )
   })
 }
@@ -361,7 +371,9 @@ export async function collect(
     paths: files.map((entry) => entry.path),
     read: (path) => readFile(join(root, path)),
     settings: site.optimize,
-    server
+    // Long caching goes in .htaccess for Apache, in _headers where the host reads that.
+    server: server && !readsConfigFiles(site),
+    cacheDir: join(root, APP_DIR, 'cache', 'img')
   })
   return output.map((out): SiteFile => {
     const source = sources.get(out.path)

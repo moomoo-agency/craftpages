@@ -40,3 +40,11 @@ export const pagePattern = (path: string): string => `/${path}`
 
 export const isPublished = (site: SiteSettings, path: string): boolean =>
   excludedBy(site.deploy.exclude, path) === null
+
+/**
+ * HTML files that aren't pages (Project settings → Pages → Not pages): browser games, apps,
+ * embeds. They're published like any file, but left out of pages, languages, the SEO check,
+ * the sitemap, search, shared parts and everything else that writes into pages.
+ */
+export const isNotPage = (site: SiteSettings, path: string): boolean =>
+  excludedBy(site.notPages ?? [], path) !== null

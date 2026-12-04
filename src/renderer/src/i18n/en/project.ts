@@ -41,7 +41,8 @@ export default {
   noToken: 'This connection has no API token yet.',
   choose: '— Choose —',
   unknownConnection: 'Unknown connection (set up on another computer?)',
-  servers: 'Servers (FTP / SFTP)',
+  servers: 'Web hosts (FTP, SFTP, Neocities, statichost.eu)',
+  noApiKey: 'This connection has no API key yet.',
   noPassword: 'This connection has no password yet.',
   remoteDir: 'Folder on the server',
   remoteDirHint:
@@ -113,9 +114,9 @@ export default {
     'Strips spaces and comments from stylesheets and scripts. A file that can’t be minified goes up as it is.',
   longCache: 'Let browsers keep styles, fonts and images for a year',
   longCacheHint:
-    'They’re published under addresses that change whenever the file does (/_v/…), so visitors never see an old copy. Scripts keep their address.',
+    'They’re published under addresses that change whenever the file does (/_v/…), so visitors never see an old copy. Scripts keep their address and get ?v=… that changes with them, so a changed script reaches visitors with the page that needs it.',
   longCacheHintServer:
-    'They’re published under addresses that change whenever the file does (/_v/…), so visitors never see an old copy. The year of caching needs Apache’s mod_headers on the server; without it, the copies just work like the originals.',
+    'They’re published under addresses that change whenever the file does (/_v/…), so visitors never see an old copy. Scripts get ?v=… that changes with them. The year of caching needs Apache’s mod_headers on the server; without it, the copies just work like the originals.',
   inlineCss: 'Put stylesheets into the pages',
   inlineCssHint:
     'A page then shows without waiting for its stylesheets. Best for small ones: every page gets heavier by what it carries, and it isn’t cached between pages. Measured gzipped, per page.',
@@ -133,5 +134,87 @@ export default {
   fontsHosting: 'Downloading…',
   fontsHosted:
     'Done: {files} font files, declared in {stylesheet}, now linked from {pages} pages and stylesheets. It goes live with the next publish.',
-  fontsUndone: 'Undone: the pages link the font service again.'
+  fontsUndone: 'Undone: the pages link the font service again.',
+  domains: 'Custom domains',
+  domainsHint:
+    'One per line, e.g. example.com and www.example.com. Attached to the Worker on every publish; the domain has to be in this Cloudflare account, and the API token needs Zone · Zone · Read, Zone · DNS · Edit and Zone · Workers Routes · Edit for it.',
+  domainsPlaceholder: 'example.com',
+  notPages: 'Not pages',
+  notPagesHint:
+    'HTML files that are browser games, apps or embeds, one pattern per line (games/*/play/**). Published as files, but left out of pages, languages, the SEO check, the sitemap, search and shared parts.',
+  responsiveImages: 'Responsive images: smaller sizes and AVIF/WebP for each image',
+  responsiveImagesHint:
+    'Each JPEG, PNG or WebP on your pages also goes up in a few widths and as AVIF and WebP, and the page offers them with srcset, so phones download an image the size of their screen. Your image files stay as they are. The first publish takes longer while the copies are made; after that only new or changed images are.',
+  details: 'Site details',
+  detailsDescription:
+    'Your business’s name, phone, email, address, opening hours and social links, kept here once. Pages show them where they’re marked, and change everywhere when you change them here: in shared parts and on single pages alike.',
+  detailsFound: 'Your site shows: {values}.',
+  detailsUseFound: 'Use these',
+  detailsName: 'Business name',
+  detailsPhone: 'Phone',
+  detailsEmail: 'Email',
+  detailsStreet: 'Street and number',
+  detailsPostalCode: 'Postal code',
+  detailsCity: 'City',
+  detailsRegion: 'Region or state',
+  detailsCountry: 'Country',
+  detailsHours: 'Opening hours',
+  detailsDays: 'Days',
+  detailsOpens: 'Opens',
+  detailsCloses: 'Closes',
+  detailsAddHours: 'Add hours',
+  detailsHoursText: 'Hours as your pages write them',
+  detailsHoursTextHint:
+    'Leave empty to write them as shown (in each page’s language). Fill it in when your pages say it their own way (“Mon–Fri 9am–6pm”), so CraftPages finds and updates that text.',
+  detailsSocials: 'Social profiles',
+  detailsSocialsHint:
+    'One address per line. Links to a profile on the same network get the new address when it changes.',
+  detailsSchemaType: 'Structured data',
+  detailsSchemaTypeHint:
+    'Describes the business to search engines (name, address, hours, profiles) in the home page’s code.',
+  detailsSchemaNone: 'None',
+  detailsPriceRange: 'Price range',
+  detailsPriceRangeHint: 'Optional, for the structured data: €, €€, $10–30…',
+  detailsWhere: 'Where your pages show them',
+  detailsWhereExplain:
+    'CraftPages finds each saved value on your pages (text, phone and email links, links to your profiles). Mark the places to keep them up to date: a change here then rewrites them on every page.',
+  detailsSaveFirst: 'Save first: places are found by the saved values.',
+  detailsNowhere: 'None of the saved values appear on your pages yet.',
+  detailsColDetail: 'Detail',
+  detailsColPlaces: 'Places',
+  detailsMarkedCount: {
+    one: '{count} kept up to date',
+    other: '{count} kept up to date'
+  } satisfies Msg,
+  detailsFoundCount: {
+    one: '{count} found, not marked',
+    other: '{count} found, not marked'
+  } satisfies Msg,
+  detailsNotMarked: 'not marked',
+  detailsMark: { one: 'Mark it', other: 'Mark {count}' } satisfies Msg,
+  detailsMarkAll: {
+    one: 'Mark the place found',
+    other: 'Mark all {count} places found'
+  } satisfies Msg,
+  detailsUnmark: 'Stop updating',
+  detailsStructuredData: 'Structured data on the home page',
+  detailsSaved: 'Site details saved.',
+  detailsSavedPages: {
+    one: 'Site details saved; {count} page updated.',
+    other: 'Site details saved; {count} pages updated.'
+  } satisfies Msg,
+  detailsMarked: {
+    one: 'Marked on {count} page.',
+    other: 'Marked on {count} pages.'
+  } satisfies Msg,
+  detailsUnmarked: {
+    one: 'No longer updated on {count} page.',
+    other: 'No longer updated on {count} pages.'
+  } satisfies Msg,
+  detailsSkipped: {
+    one: '{count} page has unsaved edits and was left as it is: {pages}. Save it, then save the details again.',
+    other:
+      '{count} pages have unsaved edits and were left as they are: {pages}. Save them, then save the details again.'
+  } satisfies Msg,
+  detailsUndone: 'Undone.'
 } satisfies Record<string, Msg>

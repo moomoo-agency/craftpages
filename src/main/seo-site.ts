@@ -7,12 +7,13 @@ import { pageSiteNodes } from './blog-render'
 import { writeFiles } from './history'
 import { POST_META } from './posts'
 import { getSiteSettings } from './settings'
-import { listFiles } from './workspace'
+import { listFiles, pageFiles } from './workspace'
 import { fileFor, resolveLink, urlOfPage } from './site-paths'
 import { alternateHref, languageIssues, translationsOf } from './languages'
 import { rootLanguage } from '../shared/languages'
 import { isPublished } from './deploy/exclude'
 import { identityScript } from '../shared/identity'
+import { localeMatches } from '../shared/languages'
 import type {
   SeoIssue,
   SeoReport,
@@ -43,6 +44,7 @@ interface PageInfo {
   canonical: string
   robots: string
   ogImage: string
+  ogLocale: string
   lang: string
   h1: number
   ids: Set<string>
@@ -94,7 +96,7 @@ function assetsOf(element: Element): PageInfo['assets'] {
 
 async function readPages(root: string, site: SiteSettings): Promise<PageInfo[]> {
   const pages: PageInfo[] = []
-  for (const file of await listFiles(root)) {
+  for (const file of await pageFiles(root, site)) {
     if (!file.path.endsWith('.html')) continue
     const html = await readFile(join(root, file.path), 'utf8')
     const document = parse(html)
@@ -112,6 +114,7 @@ async function readPages(root: string, site: SiteSettings): Promise<PageInfo[]> 
       canonical: (canonical && attr(canonical, 'href')) ?? '',
       robots: metaContent(head, 'name', 'robots'),
       ogImage: metaContent(head, 'property', 'og:image'),
+      ogLocale: metaContent(head, 'property', 'og:locale'),
       lang: (root_ && attr(root_, 'lang')) ?? '',
       h1: 0,
       ids: new Set(),
@@ -361,6 +364,19 @@ export async function auditSite(root: string): Promise<SeoReport> {
         severity: 'warning',
         kind: 'language',
         message: 'No lang attribute on <html>.'
+      })
+    // On a site with languages, the language check reports it (and can fix it).
+    if (
+      !site.languages.length &&
+      page.lang &&
+      page.ogLocale &&
+      !localeMatches(page.ogLocale, page.lang)
+    )
+      add({
+        ...where,
+        severity: 'warning',
+        kind: 'language',
+        message: `og:locale="${page.ogLocale}" doesn’t match <html lang="${page.lang}">: social networks show the page as another language.`
       })
 
     const noAlt = page.images.filter((image) => image.alt === undefined)

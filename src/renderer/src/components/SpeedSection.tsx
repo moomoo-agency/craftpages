@@ -123,6 +123,17 @@ export default function SpeedSection({ optimize, onServer, onSaved }: Props): Re
           </span>
         </span>
       </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={Boolean(value.responsive)}
+          onChange={(e) => setValue({ ...value, responsive: e.target.checked })}
+        />
+        <span>
+          {t('project.responsiveImages')}
+          <span className="field__hint check__hint">{t('project.responsiveImagesHint')}</span>
+        </span>
+      </label>
       <Field label={t('project.inlineCss')} hint={t('project.inlineCssHint')}>
         <select
           value={value.inlineCssKb}

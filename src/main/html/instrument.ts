@@ -14,6 +14,7 @@ import {
   type ParentNode,
   type Patch
 } from './dom'
+import { numberedElements } from './spots'
 import type { ListEdits, NodeChange } from '../../shared/types'
 
 /** Elements whose text can be edited when they contain only phrasing content. */
@@ -324,6 +325,11 @@ export function serveCopy(
       patches.push({ start: itemAt, end: itemAt, text: ` data-cms-item="${index}"` })
     })
   }
+  // Every element numbered, so a right-click names a spot in the file (spots.ts).
+  numberedElements(analysis.document).forEach((element, index) => {
+    const at = tagNameEndOffset(element)
+    patches.push({ start: at, end: at, text: ` data-cms-el="${index + 1}"` })
+  })
   const inject = `<script src="${editorScript}"></script>`
   if (analysis.headEnd !== undefined) {
     patches.push({ start: analysis.headEnd, end: analysis.headEnd, text: inject })

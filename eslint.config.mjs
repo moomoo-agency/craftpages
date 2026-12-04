@@ -34,7 +34,8 @@ export default defineConfig(
       'src/main/preview/*.js',
       'src/main/*.js',
       'src/main/search/*.js',
-      'src/main/consent/*.js'
+      'src/main/consent/*.js',
+      'src/main/video/*.js'
     ],
     rules: { '@typescript-eslint/explicit-function-return-type': 'off' }
   },

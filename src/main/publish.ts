@@ -6,6 +6,7 @@ import { createSnapshot } from './sync/snapshots'
 import { listFiles } from './workspace'
 import { refreshSearch } from './search-site'
 import { refreshConsent } from './consent-site'
+import { refreshVideos } from './video-site'
 import { refreshTracking } from './tracking-site'
 import { writeSitemap } from './seo-site'
 import { connectionById, getSiteSettings, trustHostKey } from './settings'
@@ -21,6 +22,7 @@ import type {
   PublishRun,
   SyncResult
 } from '../shared/types'
+import { isHostConnection } from '../shared/types'
 
 let deploying: string | null = null
 /** The running publish, kept here so a Publish screen opened mid-way can show it. */
@@ -43,9 +45,9 @@ export async function credentialsFor(root: string): Promise<cloudflare.Credentia
 async function serverConnection(root: string): Promise<server.ServerConnection> {
   const { deploy } = await getSiteSettings(root)
   const connection = await connectionById(deploy.connection)
-  if (connection.type !== 'ftp' && connection.type !== 'sftp')
+  if (!isHostConnection(connection.type))
     throw new Error(
-      'This project publishes to a server: choose an FTP or SFTP connection in Project settings → Deploy.'
+      'This project publishes to a web host: choose an FTP, SFTP, Neocities or statichost.eu connection in Project settings → Deploy.'
     )
   return connection
 }
@@ -158,6 +160,7 @@ export async function deployProject(
     if ((await getSiteSettings(root)).seo.sitemapAuto) await writeSitemap(root)
     await refreshSearch(root)
     await refreshTracking(root)
+    await refreshVideos(root)
     await refreshConsent(root)
     const site = await getSiteSettings(root)
     const onProgress = (progress: Parameters<typeof report>[0]['progress']): void =>

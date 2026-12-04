@@ -37,6 +37,10 @@ export default defineConfig({
         }
       ]
     },
-    plugins: [react(), withoutMonacoTypeScript()]
+    plugins: [react(), withoutMonacoTypeScript()],
+    // Tests next to the local CraftForms app, which wants localhost:5173 itself.
+    ...(process.env.CRAFTPAGES_RENDERER_PORT
+      ? { server: { port: Number(process.env.CRAFTPAGES_RENDERER_PORT), strictPort: true } }
+      : {})
   }
 })

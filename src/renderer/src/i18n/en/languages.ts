@@ -167,5 +167,20 @@ export default {
   flagDefault: 'Default',
   switcherExplain:
     'Each link goes to the same page in that language. A language the page isn’t translated into is left out or goes to its home page, as chosen above; with no other language left, the switcher hides itself on that page. CraftPages keeps the links up to date as pages are translated.',
-  setInLanguages: 'The default language: change it under Languages below.'
+  setInLanguages: 'The default language: change it under Languages below.',
+  matchMenu: 'Look like the menu',
+  matchMenuHint:
+    'the links keep the menu’s own styles and class. Off: plain text, whatever the menu’s CSS does to links',
+  hiddenAfter: {
+    one: 'The switcher is hidden on {count} page, which has no version in another language: {pages}. Create its version in Pages → Translations, or choose “Link to that language’s home page” in the switcher’s look.',
+    other:
+      'The switcher is hidden on {count} pages, which have no version in another language: {pages}. Create their versions in Pages → Translations, or choose “Link to that language’s home page” in the switcher’s look.'
+  } satisfies Msg,
+  switcherHidden: 'Switcher hidden',
+  switcherHiddenTip:
+    'No other language has this page, so its language switcher is hidden. Create a version, or let the switcher link to the other language’s home page.',
+  colLocale: 'og:locale',
+  localeFor: 'og:locale for {language}',
+  copyAppHint: 'looks like an app: not ticked',
+  appNoCreate: 'An app or game: mark it as not a page instead of translating it.'
 }

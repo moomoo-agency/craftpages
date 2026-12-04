@@ -100,7 +100,37 @@ const messages: Translation['consent'] = {
   privacyUrlHint: 'La pagina che spiega quali dati raccogli. Appare come link nel banner.',
   builtIn: 'Testo integrato',
   builtInHelp:
-    'Il testo integrato esiste in inglese, italiano, ucraino, tedesco, francese e spagnolo, scelto in base all’attributo lang della pagina. Le altre lingue mostrano l’inglese, a meno che tu non compili i campi.'
+    'Il testo integrato esiste in inglese, italiano, ucraino, tedesco, francese e spagnolo, scelto in base all’attributo lang della pagina. Le altre lingue mostrano l’inglese, a meno che tu non compili i campi.',
+  videosTitle: 'Video',
+  videosPlayers: {
+    one: '{count} video di YouTube o Vimeo sul tuo sito, come player leggero: nulla viene caricato da quei siti finché un visitatore non preme play.',
+    other:
+      '{count} video di YouTube o Vimeo sul tuo sito, come player leggeri: nulla viene caricato da quei siti finché un visitatore non preme play.'
+  },
+  videosNone: 'Ancora nessun player video leggero.',
+  videosIframes: {
+    one: '{count} video incorporato di YouTube o Vimeo carica il player completo (circa 1 MB, con cookie) a ogni visita: {pages}. Il player leggero mostra invece un’anteprima dal tuo sito e carica il video solo quando viene riprodotto.',
+    other:
+      '{count} video incorporati di YouTube o Vimeo caricano il player completo (circa 1 MB, con cookie) a ogni visita: {pages}. Il player leggero mostra invece un’anteprima dal tuo sito e carica il video solo quando viene riprodotto.'
+  },
+  videosConvert: 'Passa al player leggero',
+  videosConverting: 'Conversione…',
+  videosConverted: {
+    one: 'Il video incorporato ora usa il player leggero.',
+    other: '{count} video incorporati ora usano il player leggero.'
+  },
+  videosAsk: 'Chiedi prima di riprodurre un video',
+  videosAskHintOn:
+    'Con il banner dei cookie attivo, a chi non ha consentito i contenuti incorporati viene sempre chiesto prima. Questa impostazione conta se disattivi il banner.',
+  videosAskHintOff:
+    'Il primo clic su un video avvisa che YouTube o Vimeo possono impostare cookie, con Riproduci, Consenti sempre e Guarda su YouTube. Togli la spunta per riprodurre al primo clic.',
+  videosAskOn: 'I video chiedono prima di partire.',
+  videosAskOff: 'I video partono al primo clic.',
+  videosHowTitle: 'Come funzionano i video',
+  videosHow:
+    'Ogni video è un’anteprima salvata nel tuo sito con un pulsante play. Alla riproduzione si carica da youtube-nocookie.com (Vimeo con do-not-track), e solo allora. Chi non ha JavaScript riceve un link al video.',
+  videosHowAdd:
+    'Aggiungine uno nell’editor della pagina (⋯ → Aggiungi video…) o con il blocco Video in un articolo. Modificalo o rimuovilo dal pannello Video dell’editor della pagina.'
 }
 
 export default messages

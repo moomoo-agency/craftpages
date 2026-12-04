@@ -16,6 +16,7 @@ import StatusPill from '../components/StatusPill'
 import { BREAK_BLOCK, COLUMNS_BLOCK, CORE_BLOCKS, parseBlocks, registerBlocks } from '../lib/blocks'
 import { CODE_BLOCK } from '../lib/code-block'
 import { GIST_BLOCK } from '../lib/gist-block'
+import { VIDEO_BLOCK } from '../lib/video-block'
 import { FORM_BLOCK } from '../lib/form-block'
 import { errorMessage, formatDate, toLocalInput } from '../lib/api'
 import { useT } from '../i18n'
@@ -124,6 +125,7 @@ export default function PostEditor({
         CODE_BLOCK,
         GIST_BLOCK,
         FORM_BLOCK,
+        VIDEO_BLOCK,
         ...(splitRegions ? [BREAK_BLOCK] : [])
       ],
       // Images, galleries, tables, embeds and text columns may go wide or full width.

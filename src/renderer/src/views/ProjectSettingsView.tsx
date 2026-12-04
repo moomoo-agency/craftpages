@@ -7,11 +7,13 @@ import SyncSection from '../components/SyncSection'
 import LanguagesSection from '../components/LanguagesSection'
 import { languageName } from '../../../shared/languages'
 import SwitcherSetup from './SwitcherSetup'
+import SiteDetailsSection from '../components/SiteDetailsSection'
+import { listPages } from '../lib/page-list'
 import { useT } from '../i18n'
 import { errorMessage } from '../lib/api'
 import { FEATURES } from '../../../shared/features'
-import { isServerConnection } from '../../../shared/types'
-import { hostPreset } from '../../../shared/hosts'
+import { isApiHost, isHostConnection, isServerConnection } from '../../../shared/types'
+import { apiHost, apiHostSite, hostPreset } from '../../../shared/hosts'
 import type {
   CloudflareProject,
   CloudflareWorker,
@@ -30,7 +32,7 @@ interface Props {
   sync: SyncStatus | null
 }
 
-type Status = { kind: 'error' | 'success'; text: string } | null
+type Status = { kind: 'error' | 'success' | 'warning'; text: string } | null
 
 /** Settings of the open site: name, URL, images, and where it deploys. Kept in .sitecms/site.json. */
 export default function ProjectSettingsView({
@@ -126,10 +128,21 @@ export default function ProjectSettingsView({
           window.api.getSiteSettings().then(loaded)
           setStatus((s) => ({
             ...s,
-            switcher: {
-              kind: 'success',
-              text: t('languages.switcherDone', { count: change.pages.length })
-            }
+            switcher: change.hidden?.length
+              ? {
+                  kind: 'warning',
+                  text: [
+                    t('languages.switcherDone', { count: change.pages.length }),
+                    t('languages.hiddenAfter', {
+                      count: change.hidden.length,
+                      pages: listPages(change.hidden)
+                    })
+                  ].join(' ')
+                }
+              : {
+                  kind: 'success',
+                  text: t('languages.switcherDone', { count: change.pages.length })
+                }
           }))
         }}
       />
@@ -151,7 +164,9 @@ export default function ProjectSettingsView({
       const address =
         presetAddress && !site!.baseUrl.trim() && !savedSite?.baseUrl ? presetAddress : null
       const next = await window.api.saveSiteSettings(
-        address ? { deploy: site!.deploy, baseUrl: address } : { deploy: site!.deploy }
+        address
+          ? { deploy: site!.deploy, notPages: site!.notPages ?? [], baseUrl: address }
+          : { deploy: site!.deploy, notPages: site!.notPages ?? [] }
       )
       if (address) setLanguagesKey((key) => key + 1)
       loaded(next)
@@ -194,11 +209,18 @@ export default function ProjectSettingsView({
 
   const chosen = connections?.connections.find((c) => c.id === site?.deploy.connection)
   const preset = chosen ? hostPreset(chosen) : undefined
-  const presetAddress = preset && chosen?.username ? preset.siteUrl(chosen.username) : null
+  const presetAddress =
+    preset && chosen?.username
+      ? preset.siteUrl(chosen.username)
+      : chosen && apiHost(chosen.type) && chosen.username
+        ? apiHost(chosen.type)!.siteUrl(chosen.username)
+        : null
+  /** A host whose folder and address are known: Pagehaus, Neocities, statichost.eu. */
+  const knownHost = preset?.name ?? (chosen ? apiHost(chosen.type)?.name : undefined)
   const onServer = site.deploy.target === 'server'
   const cloudflareConnections =
-    connections?.connections.filter((c) => !isServerConnection(c.type)) ?? []
-  const serverConnections = connections?.connections.filter((c) => isServerConnection(c.type)) ?? []
+    connections?.connections.filter((c) => !isHostConnection(c.type)) ?? []
+  const serverConnections = connections?.connections.filter((c) => isHostConnection(c.type)) ?? []
 
   const withoutDeploy = (value: SiteSettings | null): string =>
     JSON.stringify(value ? { ...value, deploy: null } : null)
@@ -329,10 +351,13 @@ export default function ProjectSettingsView({
         )}
       </Section>
 
+      <SiteDetailsSection />
+
       <div ref={languagesAnchor} className="settings__anchor" />
       {show('switcher')}
       <LanguagesSection
         key={languagesKey}
+        appPages={workspace.pages.filter((page) => page.looksLikeApp).map((page) => page.path)}
         onSwitcher={(mode, state) => setSwitcherSetup({ mode, state })}
         onOpenTranslations={onOpenTranslations}
         locale={site.locale}
@@ -390,7 +415,13 @@ export default function ProjectSettingsView({
                     settings: `${t('app.viewSettings')} → ${t('connections.title')}`
                   })
                 : chosen && !chosen.hasToken && !chosen.keyPath
-                  ? t(isServerConnection(chosen.type) ? 'project.noPassword' : 'project.noToken')
+                  ? t(
+                      isApiHost(chosen.type)
+                        ? 'project.noApiKey'
+                        : isServerConnection(chosen.type)
+                          ? 'project.noPassword'
+                          : 'project.noToken'
+                    )
                   : undefined
             }
           >
@@ -403,7 +434,7 @@ export default function ProjectSettingsView({
                 // The connection decides where the site goes: a server, or Cloudflare.
                 const target = !next
                   ? site.deploy.target
-                  : isServerConnection(next.type)
+                  : isHostConnection(next.type)
                     ? 'server'
                     : site.deploy.target === 'server'
                       ? 'workers'
@@ -425,7 +456,11 @@ export default function ProjectSettingsView({
                 <optgroup label={t('project.servers')}>
                   {serverConnections.map((connection) => (
                     <option key={connection.id} value={connection.id}>
-                      {connection.name} ({connection.type.toUpperCase()} · {connection.host})
+                      {connection.name} (
+                      {apiHost(connection.type)
+                        ? `${apiHost(connection.type)!.name} · ${apiHostSite(connection.type, connection.username)}`
+                        : `${connection.type.toUpperCase()} · ${connection.host}`}
+                      )
                     </option>
                   ))}
                 </optgroup>
@@ -439,14 +474,14 @@ export default function ProjectSettingsView({
           {onServer && chosen && (
             <RemoteFolder
               connection={chosen}
-              placeholder={preset ? '/' : undefined}
+              placeholder={knownHost ? '/' : undefined}
               hint={
-                preset
+                knownHost
                   ? t(
                       presetAddress && !site.baseUrl.trim()
                         ? 'project.remoteDirPresetAddress'
                         : 'project.remoteDirPreset',
-                      { name: preset.name, address: presetAddress ?? '' }
+                      { name: knownHost, address: presetAddress ?? '' }
                     )
                   : undefined
               }
@@ -525,7 +560,24 @@ export default function ProjectSettingsView({
             </Field>
           ) : null}
           {!onServer && site.deploy.target === 'workers' && (
-            <Explainer>{t('project.workerExplain')}</Explainer>
+            <>
+              <Explainer>{t('project.workerExplain')}</Explainer>
+              <Field label={t('project.domains')} hint={t('project.domainsHint')}>
+                <textarea
+                  className="mono"
+                  rows={2}
+                  value={(site.deploy.domains ?? []).join('\n')}
+                  placeholder={
+                    savedSite?.baseUrl
+                      ? savedSite.baseUrl.replace(/^https?:\/\//, '')
+                      : t('project.domainsPlaceholder')
+                  }
+                  onChange={(e) =>
+                    setSiteField('deploy', { ...site.deploy, domains: e.target.value.split('\n') })
+                  }
+                />
+              </Field>
+            </>
           )}
           {onServer || site.deploy.target === 'workers' ? null : (
             <div className="grid-3">
@@ -580,6 +632,15 @@ export default function ProjectSettingsView({
               onChange={(e) =>
                 setSiteField('deploy', { ...site.deploy, exclude: e.target.value.split('\n') })
               }
+            />
+          </Field>
+          <Field label={t('project.notPages')} hint={t('project.notPagesHint')}>
+            <textarea
+              className="mono"
+              rows={2}
+              value={(site.notPages ?? []).join('\n')}
+              placeholder="games/*/play/**"
+              onChange={(e) => setSiteField('notPages', e.target.value.split('\n'))}
             />
           </Field>
           {site.deploy.target === 'pages' && projects && (

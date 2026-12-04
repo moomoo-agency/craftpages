@@ -59,7 +59,7 @@ import type {
   SyncSource,
   SyncStatus
 } from '../../shared/types'
-import { isServerConnection } from '../../shared/types'
+import { isHostConnection, isServerConnection } from '../../shared/types'
 
 /**
  * Sync between computers (unfinished/SYNC.md): pull what others synced, merge it into
@@ -157,7 +157,7 @@ async function openStoreFor(
 ): Promise<SyncStore> {
   const connection = await connectionById(source.connection)
   if (source.mode === 'cloudflare') {
-    if (isServerConnection(connection.type))
+    if (isHostConnection(connection.type))
       throw new Error('Choose a Cloudflare connection for sync.')
     if (!source.url) throw new Error('Sync isn’t set up on this computer yet.')
     return openCloudflareStore(source.url, await cloudflareKey(connection), project)

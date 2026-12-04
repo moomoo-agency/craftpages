@@ -3,7 +3,8 @@ import { Explainer, Notice, Section } from './Field'
 import CopyPagesModal from './CopyPagesModal'
 import { useT } from '../i18n'
 import { errorMessage } from '../lib/api'
-import { LANGUAGE_NAMES, languageName } from '../../../shared/languages'
+import { listPages } from '../lib/page-list'
+import { LANGUAGE_NAMES, defaultOgLocale, languageName } from '../../../shared/languages'
 import type { LanguagesState, SiteLanguage, SwitcherState } from '../../../shared/types'
 
 interface Props {
@@ -16,10 +17,16 @@ interface Props {
   onSwitcher: (mode: 'add' | 'restyle', state: SwitcherState) => void
   /** Pages → Translations, where the work on each page is listed. */
   onOpenTranslations: () => void
+  /** Pages that look like browser games or apps: not ticked when copying pages. */
+  appPages?: string[]
 }
 
 /** `translations`: the message is about pages to translate, so it links to them. */
-type Status = { kind: 'error' | 'success'; text: string; translations?: boolean } | null
+type Status = {
+  kind: 'error' | 'success' | 'warning'
+  text: string
+  translations?: boolean
+} | null
 
 /** Project settings → Languages: one folder per language, the root one the default. */
 export default function LanguagesSection({
@@ -27,7 +34,8 @@ export default function LanguagesSection({
   hasBaseUrl,
   onSaved,
   onSwitcher,
-  onOpenTranslations
+  onOpenTranslations,
+  appPages = []
 }: Props): React.JSX.Element {
   const t = useT()
   const [state, setState] = useState<LanguagesState | null>(null)
@@ -172,6 +180,7 @@ export default function LanguagesSection({
                 <th scope="col">{t('languages.colLanguage')}</th>
                 <th scope="col">{t('languages.colCode')}</th>
                 <th scope="col">{t('languages.colFolder')}</th>
+                <th scope="col">{t('languages.colLocale')}</th>
                 <th scope="col" className="num">
                   {t('languages.colPages')}
                 </th>
@@ -215,6 +224,18 @@ export default function LanguagesSection({
                         onChange={(e) => setRow(index, { path: e.target.value })}
                       />
                     )}
+                  </td>
+                  <td>
+                    <input
+                      className="mono"
+                      size={7}
+                      aria-label={t('languages.localeFor', {
+                        language: language.name || language.code
+                      })}
+                      value={language.locale ?? ''}
+                      placeholder={defaultOgLocale(language.code || 'en')}
+                      onChange={(e) => setRow(index, { locale: e.target.value || undefined })}
+                    />
                   </td>
                   <td className="num">{state.counts[language.code] ?? 0}</td>
                   <td>
@@ -437,15 +458,27 @@ export default function LanguagesSection({
         <CopyPagesModal
           language={copying}
           pages={state.missing[copying.code] ?? []}
+          apps={appPages}
           onClose={() => setCopying(null)}
           onDone={(result) => {
             setCopying(null)
             load()
-            setStatus({
-              kind: 'success',
-              text: t('languages.copied', { count: result.created.length, language: copying.name }),
-              translations: true
+            const copied = t('languages.copied', {
+              count: result.created.length,
+              language: copying.name
             })
+            setStatus(
+              result.hidden?.length
+                ? {
+                    kind: 'warning',
+                    text: `${copied} ${t('languages.hiddenAfter', {
+                      count: result.hidden.length,
+                      pages: listPages(result.hidden)
+                    })}`,
+                    translations: true
+                  }
+                : { kind: 'success', text: copied, translations: true }
+            )
           }}
         />
       )}

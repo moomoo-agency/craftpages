@@ -4,6 +4,11 @@ import { Field, Notice } from '../components/Field'
 import MediaPicker from '../components/MediaPicker'
 import MenuButton, { type MenuItem } from '../components/MenuButton'
 import TranslationBar from '../components/TranslationBar'
+import VideoPlacer, { VideoLinkModal, type VideoChoice } from './VideoPlacer'
+import VideoPanel from '../components/VideoPanel'
+import MakeFormModal from '../components/MakeFormModal'
+import SpotMenu, { type SpotMenuItem } from '../components/SpotMenu'
+import SpotWhere from '../components/SpotWhere'
 import { componentName } from '../lib/components'
 import { addressOfFile } from '../../../shared/blog-urls'
 import { errorMessage, isMac, shortcut } from '../lib/api'
@@ -16,6 +21,9 @@ import type {
   ImageEntry,
   ListEdits,
   NodeChange,
+  PageForm,
+  PageSpot,
+  FormPosition,
   PageSeo,
   SaveResult,
   SyncPresence
@@ -53,6 +61,7 @@ type FrameMessage =
   | { source: 'sitecms'; type: 'shortcut'; key: 'save' }
   | { source: 'sitecms'; type: 'scope'; id: string; scope: ComponentScope }
   | { source: 'sitecms'; type: 'focus'; kind: 'heading' | 'image' | 'link' | 'text'; text: string }
+  | { source: 'sitecms'; type: 'spot'; n: number; tag: string; x: number; y: number }
 
 interface Props {
   path: string
@@ -188,6 +197,8 @@ export default function PageEditor({
   const [session, setSession] = useState<EditSession | null>(null)
   /** CraftForms embeds on this page (shown as placeholders here; edited in Forms). */
   const [formsHere, setFormsHere] = useState(0)
+  /** Bumped when "Make this a working form" changed the page. */
+  const [formsToken, setFormsToken] = useState(0)
   useEffect(() => {
     let live = true
     window.api.formsProject().then(
@@ -197,7 +208,45 @@ export default function PageEditor({
     return () => {
       live = false
     }
-  }, [path, reloadToken])
+  }, [path, reloadToken, formsToken])
+  /** The page's own <form>s that send nowhere (or only to mailto:): "make it work". */
+  const [deadForms, setDeadForms] = useState<PageForm[]>([])
+  const [makingForm, setMakingForm] = useState(false)
+  /** Every plain form on the page (a right-click names one by its place in this list). */
+  const [pageFormList, setPageFormList] = useState<PageForm[]>([])
+  /** The right-click menu: where it opened and what was clicked (null while looking it up). */
+  const [spotMenu, setSpotMenu] = useState<{
+    x: number
+    y: number
+    tag: string
+    spot: PageSpot | null
+  } | null>(null)
+  /** "Add a form here" / "Make this form work" from the menu. */
+  const [formSpot, setFormSpot] = useState<{ spot: PageSpot; initial?: number } | null>(null)
+  /** "Add a video here" from the menu, and where it goes. */
+  const [videoSpot, setVideoSpot] = useState<PageSpot | null>(null)
+  const [videoWhere, setVideoWhere] = useState<FormPosition>('after')
+  const openSpotRef = useRef<(at: { n: number; tag: string; x: number; y: number }) => void>(
+    () => undefined
+  )
+  useEffect(() => {
+    let live = true
+    window.api.pageForms(path).then(
+      (list) => {
+        if (!live) return
+        setPageFormList(list)
+        setDeadForms(list.filter((f) => f.sendsTo === '' || f.sendsTo === 'mailto'))
+      },
+      () => {
+        if (!live) return
+        setPageFormList([])
+        setDeadForms([])
+      }
+    )
+    return () => {
+      live = false
+    }
+  }, [path, reloadToken, formsToken])
   /** An action waiting for a yes, shown in a strip under the toolbar. */
   const [confirm, setConfirm] = useState<'discard' | 'unpublish' | 'publish' | null>(null)
   const [templates, setTemplates] = useState<string[]>([])
@@ -209,7 +258,7 @@ export default function PageEditor({
   const [leaving, setLeaving] = useState<EditorMode | null>(null)
   const [interactUrl, setInteractUrl] = useState<string | null>(null)
   const [allowExternal, setAllowExternal] = useState(false)
-  const [panel, setPanel] = useState<'none' | 'image' | 'seo'>('none')
+  const [panel, setPanel] = useState<'none' | 'image' | 'seo' | 'video'>('none')
   const [image, setImage] = useState<ImageInfo | null>(null)
   const [picker, setPicker] = useState<'image' | 'og' | null>(null)
   const [component, setComponent] = useState<string | null>(null)
@@ -221,6 +270,21 @@ export default function PageEditor({
     kind: 'error' | 'success' | 'info'
     text: string
   } | null>(null)
+  /** Add video: asking for the link, then choosing the spot on the page. */
+  const [video, setVideo] = useState<'link' | VideoChoice | null>(null)
+  /** Light video players on this page (changed in the Video panel); bumped when one changes. */
+  const [videosHere, setVideosHere] = useState(0)
+  const [videoToken, setVideoToken] = useState(0)
+  useEffect(() => {
+    let live = true
+    window.api.pageVideos(path).then(
+      (list) => live && setVideosHere(list.length),
+      () => null
+    )
+    return () => {
+      live = false
+    }
+  }, [path, reloadToken, videoToken])
 
   /** Starts a fresh editing session: the file as it is now, with its drafts re-applied. */
   const load = useCallback(
@@ -378,6 +442,9 @@ export default function PageEditor({
       const current = sessionRef.current
       if (!data || data.source !== 'sitecms' || !current) return
       switch (data.type) {
+        case 'spot':
+          openSpotRef.current(data)
+          break
         case 'ready':
           post({
             type: 'apply',
@@ -561,6 +628,61 @@ export default function PageEditor({
   const shared = activeComponent && scopes[activeComponent.id] !== 'page'
 
   const hasDrafts = !!drafts && (drafts.own > 0 || drafts.seo)
+
+  // A right-click in the page: find the element in the file, then show what can go there.
+  useEffect(() => {
+    openSpotRef.current = ({ n, tag, x, y }) => {
+      const box = frame.current?.getBoundingClientRect()
+      // The preview may be scaled to fit (a wider device than the pane): scale the click too.
+      const scale = box && frame.current?.offsetWidth ? box.width / frame.current.offsetWidth : 1
+      const at = { x: (box?.left ?? 0) + x * scale, y: (box?.top ?? 0) + y * scale, tag }
+      if (hasDrafts) {
+        setSpotMenu({ ...at, spot: null })
+        return
+      }
+      window.api.pageSpot(path, n, tag).then(
+        (spot) => setSpotMenu({ ...at, spot }),
+        (error) => setMessage({ kind: 'error', text: errorMessage(error) })
+      )
+    }
+  })
+
+  const spotItems = (spot: PageSpot | null): SpotMenuItem[] => {
+    const locked = !spot
+    const hint = locked ? t('pages.spotSaveFirst') : undefined
+    return [
+      ...(spot?.inEmbed && onOpenForms
+        ? [{ label: t('pages.spotFormSettings'), onSelect: () => onOpenForms(path) }]
+        : []),
+      ...(spot?.inVideo
+        ? [{ label: t('pages.spotVideoSettings'), onSelect: () => setPanel('video') }]
+        : []),
+      ...(spot && spot.formIndex !== null
+        ? [
+            {
+              label: t('pages.spotMakeFormWork'),
+              onSelect: () => setFormSpot({ spot, initial: spot.formIndex! })
+            }
+          ]
+        : []),
+      {
+        label: t('pages.spotAddForm'),
+        hint: hint ?? t('pages.spotAddFormHint'),
+        disabled: locked,
+        onSelect: () => spot && setFormSpot({ spot })
+      },
+      {
+        label: t('pages.spotAddVideo'),
+        hint: hint ?? t('pages.spotAddVideoHint'),
+        disabled: locked,
+        onSelect: () => {
+          if (!spot) return
+          setVideoWhere(spot.suggested === 'replace' ? 'after' : spot.suggested)
+          setVideoSpot(spot)
+        }
+      }
+    ]
+  }
   const pattern = unpublished[path]
   const published = pattern === undefined
   // Left out by a broader pattern (a folder, a wildcard): only Project settings can change it.
@@ -622,6 +744,25 @@ export default function PageEditor({
       label: t(hasDrafts ? 'pages.openInBrowserDrafts' : 'pages.openInBrowser'),
       onSelect: async () => window.api.openExternal(await window.api.interactUrl(path))
     },
+    ...(videosHere > 0
+      ? [
+          {
+            label: t('pages.videosOnPage', { count: videosHere }),
+            separated: true,
+            onSelect: () => {
+              if (mode !== 'edit') void switchMode('edit')
+              setPanel('video')
+            }
+          }
+        ]
+      : []),
+    {
+      label: t('pages.videoAddAction'),
+      hint: hasDrafts ? t('pages.videoAddDrafts') : undefined,
+      disabled: hasDrafts,
+      separated: true,
+      onSelect: () => setVideo('link')
+    },
     { ...publishItem, separated: true },
     ...(hasDrafts
       ? [
@@ -652,8 +793,31 @@ export default function PageEditor({
     </button>
   )
 
+  if (video && video !== 'link')
+    return (
+      <VideoPlacer
+        choice={video}
+        page={path}
+        pages={pages.map((page) => page.path)}
+        onCancel={() => setVideo(null)}
+        onDone={async (result) => {
+          setVideo(null)
+          if (result.path !== path) {
+            onOpenPage?.(result.path)
+            return
+          }
+          setVideoToken((n) => n + 1)
+          await load()
+          setMessage({ kind: 'success', text: t('pages.videoAdded') })
+        }}
+      />
+    )
+
   return (
     <div className="page-editor">
+      {video === 'link' && (
+        <VideoLinkModal onNext={(choice) => setVideo(choice)} onClose={() => setVideo(null)} />
+      )}
       <div className="page-editor__bar">
         <div
           className="segmented"
@@ -983,6 +1147,20 @@ export default function PageEditor({
           </aside>
         )}
 
+        {mode === 'edit' && panel === 'video' && (
+          <VideoPanel
+            path={path}
+            reloadToken={reloadToken * 1000 + videoToken}
+            locked={hasDrafts}
+            closeButton={closeButton}
+            onChanged={async (text) => {
+              setVideoToken((n) => n + 1)
+              await load()
+              setMessage({ kind: 'success', text })
+            }}
+          />
+        )}
+
         {mode === 'edit' && panel === 'seo' && seo && (
           <aside className="side-panel" aria-labelledby="side-panel-seo">
             <header>
@@ -1112,6 +1290,33 @@ export default function PageEditor({
               {' · '}
             </>
           )}
+          {deadForms.length > 0 && (
+            <>
+              <button
+                className="link"
+                onClick={() =>
+                  hasDrafts
+                    ? setMessage({ kind: 'error', text: t('forms.makeDrafts') })
+                    : setMakingForm(true)
+                }
+              >
+                {t(
+                  deadForms.every((f) => f.sendsTo === 'mailto')
+                    ? 'forms.makeOfferMailto'
+                    : 'forms.makeOffer'
+                )}
+              </button>
+              {' · '}
+            </>
+          )}
+          {videosHere > 0 && (
+            <>
+              <button className="link" onClick={() => setPanel('video')}>
+                {t('pages.videosOnPage', { count: videosHere })}
+              </button>
+              {' · '}
+            </>
+          )}
           {t('pages.footer', { shortcut: shortcut('S') })}
         </div>
       )}
@@ -1119,6 +1324,71 @@ export default function PageEditor({
       <div className="visually-hidden" role="status" aria-live="polite">
         {announce}
       </div>
+
+      {spotMenu && (
+        <SpotMenu
+          x={spotMenu.x}
+          y={spotMenu.y}
+          title={spotMenu.spot?.hint ?? `<${spotMenu.tag}>`}
+          items={spotItems(spotMenu.spot)}
+          onClose={() => setSpotMenu(null)}
+        />
+      )}
+      {formSpot && (
+        <MakeFormModal
+          path={path}
+          forms={pageFormList}
+          spot={formSpot.spot}
+          initial={formSpot.initial}
+          onClose={() => setFormSpot(null)}
+          onDone={async (text) => {
+            setFormSpot(null)
+            setFormsToken((n) => n + 1)
+            await load()
+            setMessage({ kind: 'success', text })
+          }}
+        />
+      )}
+      {videoSpot && (
+        <VideoLinkModal
+          nextLabel={t('pages.spotVideoAdd')}
+          where={
+            <SpotWhere
+              value={videoWhere}
+              onChange={setVideoWhere}
+              spot={videoSpot}
+              label={t('pages.spotWhere')}
+            />
+          }
+          onClose={() => setVideoSpot(null)}
+          onNext={async (choice) => {
+            await window.api.insertVideo(
+              path,
+              videoSpot.locator,
+              videoWhere,
+              choice.info,
+              choice.caption
+            )
+            setVideoSpot(null)
+            setVideoToken((n) => n + 1)
+            await load()
+            setMessage({ kind: 'success', text: t('pages.videoAdded') })
+          }}
+        />
+      )}
+      {makingForm && deadForms.length > 0 && (
+        <MakeFormModal
+          path={path}
+          forms={deadForms}
+          onClose={() => setMakingForm(false)}
+          onDone={async (text) => {
+            setMakingForm(false)
+            setFormsToken((n) => n + 1)
+            await load()
+            setMessage({ kind: 'success', text })
+          }}
+        />
+      )}
 
       {picker && (
         <MediaPicker

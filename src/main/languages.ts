@@ -1,5 +1,5 @@
 import { open, readFile, stat } from 'fs/promises'
-import { SWITCHER_ATTR, fillSwitchers, withFlags } from './language-switcher'
+import { SWITCHER_ATTR, fillSwitchers, hasHiddenSwitcher, withFlags } from './language-switcher'
 import { join } from 'path'
 import { parse } from 'parse5'
 import { hasDraft } from './drafts'
@@ -19,9 +19,11 @@ import {
 import { headInsertPatch, indentAt } from './html/seo'
 import { getSiteSettings } from './settings'
 import { fileFor, resolveLink, urlOfPage } from './site-paths'
-import { listFiles } from './workspace'
+import { pageFiles } from './workspace'
 import {
   LANGUAGE_CODE,
+  defaultOgLocale,
+  localeMatches,
   languageName,
   languageOfPath,
   rootLanguage,
@@ -55,6 +57,10 @@ interface HeadInfo {
   alternates: Alternate[]
   /** Made by the blog generator (handled with the blog). */
   generated: boolean
+  /** Has Open Graph tags (og:title…): then og:locale is kept in line with its language. */
+  og: boolean
+  ogLocale: string
+  ogAlternates: string[]
 }
 
 // ---------- Reading heads ----------
@@ -95,9 +101,19 @@ function readHeadInfo(text: string): HeadInfo {
   const result: HeadInfo = {
     lang: (html && attr(html, 'lang')) ?? '',
     alternates: [],
-    generated: false
+    generated: false,
+    og: false,
+    ogLocale: '',
+    ogAlternates: []
   }
   walk(document, (element) => {
+    const property = element.tagName === 'meta' ? (attr(element, 'property') ?? '') : ''
+    if (property.startsWith('og:')) {
+      result.og = true
+      if (property === 'og:locale') result.ogLocale = (attr(element, 'content') ?? '').trim()
+      if (property === 'og:locale:alternate')
+        result.ogAlternates.push((attr(element, 'content') ?? '').trim())
+    }
     if (element.tagName === 'link' && isAlternate(element)) {
       result.alternates.push({ hreflang: attr(element, 'hreflang')!, href: attr(element, 'href')! })
     } else if (
@@ -140,9 +156,9 @@ export const alternateHref = (site: SiteSettings, path: string): string =>
   (site.baseUrl || '') + urlOfPage(path, site)
 
 export async function htmlPages(root: string, site: SiteSettings): Promise<string[]> {
-  return (await listFiles(root))
+  return (await pageFiles(root, site))
     .map((file) => file.path)
-    .filter((path) => /\.html?$/i.test(path) && isPublished(site, path))
+    .filter((path) => isPublished(site, path))
 }
 
 /**
@@ -289,13 +305,52 @@ const sameSet = (a: Alternate[], b: Alternate[]): boolean => {
   return left === b.map(key).sort().join('\n')
 }
 
-export function needsUpdate(analysis: Analysis, path: string): { lang: boolean; links: boolean } {
+// ---------- og:locale ----------
+
+/**
+ * The og:locale of a language's pages: the one set for the language, else the one `page`
+ * already has when it's for that language (en_GB stays en_GB), else the usual one (en_US).
+ */
+function localeOf(analysis: Analysis, code: string, page?: string): string {
+  const language = analysis.languages.find((l) => l.code === code)
+  if (language?.locale) return language.locale
+  const own = page ? analysis.infos.get(page)?.ogLocale : ''
+  if (own && localeMatches(own, code)) return own
+  return defaultOgLocale(code)
+}
+
+/** og:locale and og:locale:alternate as a page should have them, or null to leave them be. */
+export function expectedLocales(
+  analysis: Analysis,
+  path: string
+): { locale: string; alternates: string[] } | null {
+  const info = analysis.infos.get(path)
+  const code = analysis.codeOf.get(path)
+  if (!info?.og || !code) return null
+  const locale = localeOf(analysis, code, path)
+  const group = analysis.groupOf.get(path)
+  const alternates = Object.entries(group?.pages ?? {})
+    .filter(([other]) => other !== code)
+    .map(([other, page]) => localeOf(analysis, other, page))
+    .filter((value, index, list) => value !== locale && list.indexOf(value) === index)
+  return { locale, alternates }
+}
+
+export function needsUpdate(
+  analysis: Analysis,
+  path: string
+): { lang: boolean; links: boolean; locale: boolean } {
   const info = analysis.infos.get(path)!
   const code = analysis.codeOf.get(path)!
   const actual = info.alternates.filter((alternate) => isLocal(analysis, path, alternate))
+  const locales = expectedLocales(analysis, path)
   return {
     lang: !sameLanguage(info.lang, code),
-    links: !sameSet(actual, expectedAlternates(analysis, path))
+    links: !sameSet(actual, expectedAlternates(analysis, path)),
+    locale:
+      locales !== null &&
+      (info.ogLocale !== locales.locale ||
+        [...info.ogAlternates].sort().join() !== [...locales.alternates].sort().join())
   }
 }
 
@@ -372,7 +427,7 @@ export async function languagesState(root: string): Promise<LanguagesState> {
   const stale = await staleSwitchers(root, analysis)
   const outdated = analysis.pages.filter((path) => {
     const update = needsUpdate(analysis, path)
-    return update.lang || update.links || stale.has(path)
+    return update.lang || update.links || update.locale || stale.has(path)
   })
   return {
     languages,
@@ -427,6 +482,15 @@ export async function languageIssues(
         message:
           'Its links to translations (hreflang) are missing or out of date. Update them in Project settings → Languages.'
       })
+    if (update.locale)
+      issues.push({
+        page: path,
+        severity: 'warning',
+        kind: 'language',
+        message: info.ogLocale
+          ? `Says og:locale="${info.ogLocale}" for a ${languageName(code)} page, or its og:locale:alternate tags are out of date. Update them in Project settings → Languages.`
+          : 'Has Open Graph tags but no og:locale. Update the pages in Project settings → Languages.'
+      })
   }
   for (const conflict of analysis.conflicts) {
     issues.push({
@@ -450,7 +514,41 @@ export async function languageIssues(
 
 // ---------- Writing ----------
 
-/** The page with `lang` and its local hreflang links as they should be (unchanged if they are). */
+/** The page's line holding `element` cut out (with its line break), or the element alone. */
+function lineSpan(source: string, element: Element): { start: number; end: number; own: boolean } {
+  const { startOffset, endOffset } = element.sourceCodeLocation!
+  const lineStart = source.lastIndexOf('\n', startOffset - 1) + 1
+  const own = /^[ \t]*$/.test(source.slice(lineStart, startOffset))
+  let end = endOffset
+  if (own) {
+    if (source[end] === '\r') end++
+    if (source[end] === '\n') end++
+  }
+  return { start: own ? lineStart : startOffset, end, own }
+}
+
+/**
+ * Patches replacing `old` head elements with `lines`, written where the first old one was;
+ * with no old ones, the lines are returned to be added at the end of the head.
+ */
+function replaceElements(source: string, old: Element[], lines: string[]): Patch[] {
+  return old.map((element, index) => {
+    const span = lineSpan(source, element)
+    const indent = indentAt(source, element.sourceCodeLocation!.startOffset)
+    const text =
+      index > 0 || !lines.length
+        ? ''
+        : span.own
+          ? lines.map((line) => `${indent}${line}\n`).join('')
+          : lines.join('')
+    return { start: span.start, end: span.end, text }
+  })
+}
+
+/**
+ * The page with `lang`, its local hreflang links and og:locale as they should be
+ * (unchanged if they are).
+ */
 export function updatedPage(analysis: Analysis, path: string, source: string): string {
   const code = analysis.codeOf.get(path)!
   const update = needsUpdate(analysis, path)
@@ -462,6 +560,7 @@ export function updatedPage(analysis: Analysis, path: string, source: string): s
   const html = find(document, (e) => e.tagName === 'html')
   const head = html && find(html, (e) => e.tagName === 'head')
   const patches: Patch[] = []
+  const added: string[] = []
   if (update.lang && html?.sourceCodeLocation?.startTag) {
     patches.push(...attrPatches(source, html, { lang: code }))
   }
@@ -483,27 +582,60 @@ export function updatedPage(analysis: Analysis, path: string, source: string): s
       )
         old.push(element)
     })
-    old.forEach((element, index) => {
-      const { startOffset, endOffset } = element.sourceCodeLocation!
-      const lineStart = source.lastIndexOf('\n', startOffset - 1) + 1
-      const ownLine = /^[ \t]*$/.test(source.slice(lineStart, startOffset))
-      let end = endOffset
-      if (ownLine) {
-        if (source[end] === '\r') end++
-        if (source[end] === '\n') end++
-      }
-      // The new links go where the first old one was.
-      const indent = indentAt(source, startOffset)
-      const text =
-        index > 0 || !lines.length
-          ? ''
-          : ownLine
-            ? lines.map((line) => `${indent}${line}\n`).join('')
-            : lines.join('')
-      patches.push({ start: ownLine ? lineStart : startOffset, end, text })
-    })
-    if (!old.length && lines.length) patches.push(headInsertPatch(source, head, lines))
+    if (old.length) patches.push(...replaceElements(source, old, lines))
+    else added.push(...lines)
   }
+  const locales = update.locale ? expectedLocales(analysis, path) : null
+  if (locales && head) {
+    const lines = [
+      `<meta property="og:locale" content="${escapeAttr(locales.locale)}">`,
+      ...locales.alternates.map(
+        (locale) => `<meta property="og:locale:alternate" content="${escapeAttr(locale)}">`
+      )
+    ]
+    const old: Element[] = []
+    walk(head, (element) => {
+      const property = element.tagName === 'meta' ? attr(element, 'property') : undefined
+      if (
+        (property === 'og:locale' || property === 'og:locale:alternate') &&
+        element.sourceCodeLocation
+      )
+        old.push(element)
+    })
+    // og:locale first: the new lines go where it was.
+    old.sort(
+      (a, b) =>
+        Number(attr(b, 'property') === 'og:locale') - Number(attr(a, 'property') === 'og:locale')
+    )
+    if (old.length) patches.push(...replaceElements(source, old, lines))
+    else {
+      // Next to the other Open Graph tags, else at the end of the head.
+      let lastOg: Element | null = null
+      walk(head, (element) => {
+        if (
+          element.tagName === 'meta' &&
+          (attr(element, 'property') ?? '').startsWith('og:') &&
+          element.sourceCodeLocation
+        )
+          lastOg = element
+      })
+      const after = lastOg as Element | null
+      if (after) {
+        const span = lineSpan(source, after)
+        const indent = indentAt(source, after.sourceCodeLocation!.startOffset)
+        patches.push(
+          span.own
+            ? { start: span.end, end: span.end, text: lines.map((l) => `${indent}${l}\n`).join('') }
+            : {
+                start: after.sourceCodeLocation!.endOffset,
+                end: after.sourceCodeLocation!.endOffset,
+                text: lines.join('')
+              }
+        )
+      } else added.push(...lines)
+    }
+  }
+  if (added.length && head) patches.push(headInsertPatch(source, head, added))
   const patched = patches.length ? applyPatches(source, patches) : source
   return fillSwitchers(patched, analysis.site, code, switcherLinks(analysis, path))
 }
@@ -562,6 +694,12 @@ async function withSwitcher(root: string, path: string): Promise<string | null> 
   return source
 }
 
+/** Whether a page's language switcher is written hidden (no version in another language). */
+export async function hiddenSwitcherOn(root: string, path: string): Promise<boolean> {
+  const source = await withSwitcher(root, path).catch(() => null)
+  return source !== null && hasHiddenSwitcher(source)
+}
+
 /** Pages whose switcher doesn't point where it should (a version or a language home changed). */
 async function staleSwitchers(root: string, analysis: Analysis): Promise<Set<string>> {
   const stale = new Set<string>()
@@ -585,7 +723,7 @@ export async function updateLanguagePages(root: string): Promise<LanguagesUpdate
   const skipped: string[] = []
   for (const path of analysis.pages) {
     const update = needsUpdate(analysis, path)
-    if (!update.lang && !update.links && !stale.has(path)) continue
+    if (!update.lang && !update.links && !update.locale && !stale.has(path)) continue
     // A page with unsaved edits is updated after Save all, so its edits stay valid.
     if (hasDraft(path)) {
       skipped.push(path)

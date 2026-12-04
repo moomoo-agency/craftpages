@@ -166,7 +166,22 @@ const messages: Translation['languages'] = {
   flagDefault: 'Predefinita',
   switcherExplain:
     'Ogni link va alla stessa pagina in quella lingua. Una lingua in cui la pagina non è tradotta non viene mostrata o porta alla sua home, come scelto sopra; se non resta nessun’altra lingua, il selettore si nasconde su quella pagina. CraftPages tiene i link aggiornati man mano che le pagine vengono tradotte.',
-  setInLanguages: 'La lingua predefinita: cambiala in Lingue qui sotto.'
+  setInLanguages: 'La lingua predefinita: cambiala in Lingue qui sotto.',
+  matchMenu: 'Come il menu',
+  matchMenuHint:
+    'i link mantengono gli stili e la classe del menu. Disattivato: testo semplice, qualunque cosa faccia il CSS del menu ai link',
+  hiddenAfter: {
+    one: 'Il selettore è nascosto su {count} pagina, che non ha una versione in un’altra lingua: {pages}. Crea la sua versione in Pagine → Traduzioni, oppure scegli “Link alla home di quella lingua” nell’aspetto del selettore.',
+    other:
+      'Il selettore è nascosto su {count} pagine, che non hanno una versione in un’altra lingua: {pages}. Crea le loro versioni in Pagine → Traduzioni, oppure scegli “Link alla home di quella lingua” nell’aspetto del selettore.'
+  },
+  switcherHidden: 'Selettore nascosto',
+  switcherHiddenTip:
+    'Nessun’altra lingua ha questa pagina, quindi il suo selettore di lingua è nascosto. Crea una versione, oppure fai puntare il selettore alla home dell’altra lingua.',
+  colLocale: 'og:locale',
+  localeFor: 'og:locale per {language}',
+  copyAppHint: 'sembra un’app: non selezionata',
+  appNoCreate: 'Un’app o un gioco: segnalalo come non pagina invece di tradurlo.'
 }
 
 export default messages

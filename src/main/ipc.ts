@@ -51,7 +51,11 @@ import { scanComponents } from './html/components'
 import { revert } from './history'
 import { importImage } from './images'
 import { fetchGist } from './gist'
+import * as videos from './video-site'
+import { fetchVideo, insertVideo, refreshVideos } from './video-site'
+import type { VideoEdit, VideoInfo, VideoRatio } from '../shared/video'
 import * as craftforms from './craftforms'
+import { spotAt } from './page-spots'
 import * as media from './media'
 import {
   broadcastMcpStatus,
@@ -70,6 +74,8 @@ import * as settings from './settings'
 import { getWorkspace, onWorkspaceSwitch, requireRoot, setWorkspace } from './state'
 import { scanWorkspace } from './workspace'
 import { excludedBy, pagePattern } from './deploy/exclude'
+import * as domains from './deploy/domains'
+import * as siteDetails from './site-details'
 import { checkServer } from './deploy/server'
 import * as code from './code'
 import { detectExternalFonts, selfHostFonts } from './fonts'
@@ -83,7 +89,9 @@ import type {
   BlogTemplates,
   ConnectionInput,
   ComponentScope,
+  DetailKey,
   ElementLocator,
+  SiteDetails,
   FormsEmbedSettings,
   DeepPartial,
   DeployTarget,
@@ -196,6 +204,7 @@ async function savePost(post: PostRecord): Promise<SavePostResult> {
   const valid = await posts.validatePost(root, post)
   const generated = await generateBlog(root, { upsert: valid })
   await refreshSearch(root).catch(() => null)
+  await refreshVideos(root).catch(() => null)
   setWorkspace(await scanWorkspace(root))
   scheduler.changed(root)
   return { post: valid, generated }
@@ -436,6 +445,7 @@ export function registerIpc(appIcon: string): void {
     'code:save': async (_event, path: string, text: string, baseHash: string) => {
       const root = requireRoot()
       const result = await code.saveSource(root, path, text, baseHash)
+      if (/\.html?$/i.test(path)) await refreshVideos(root).catch(() => null)
       setWorkspace(await scanWorkspace(root))
       if (/\.html?$/i.test(path)) await refreshSearch(root).catch(() => null)
       return result
@@ -449,6 +459,7 @@ export function registerIpc(appIcon: string): void {
     'draft:state': () => drafts.draftState(),
     'draft:save-all': async () => {
       const result = await drafts.saveAll()
+      await refreshVideos(requireRoot()).catch(() => null)
       await refreshSearch(requireRoot()).catch(() => null)
       setWorkspace(await scanWorkspace(requireRoot()))
       return result
@@ -513,7 +524,9 @@ export function registerIpc(appIcon: string): void {
     'selection:report': (_event, selection: Selection | null) => setSelection(selection),
 
     'blog:setup': () =>
-      blogSetup(getWorkspace() ?? { root: requireRoot(), name: '', folder: '', pages: [] }),
+      blogSetup(
+        getWorkspace() ?? { root: requireRoot(), name: '', folder: '', pages: [], notPages: [] }
+      ),
     'blog:templates': async (_event, templates: BlogTemplates) => {
       await saveTemplates(requireRoot(), templates)
       return blogSetup(getWorkspace()!)
@@ -592,14 +605,23 @@ export function registerIpc(appIcon: string): void {
       _event,
       path: string,
       look: SwitcherLook,
-      labels?: SiteLanguage[]
+      labels?: SiteLanguage[],
+      at?: { locator: ElementLocator; position: IconPosition }
     ) => {
       const root = requireRoot()
       const saved = await settings.getSiteSettings(root)
       // Labels and flags as edited, before they're saved.
       const site = labels ? { ...saved, languages: settings.checkLanguages(labels) } : saved
       const { code, links } = languages.switcherTarget(await languages.analyze(root, site))(path)
-      return switcher.switcherMarkup(site, look, code, links, true)
+      const spot = at ? await switcher.switcherSpot(root, path, at.locator, at.position) : null
+      return switcher.switcherMarkup(
+        site,
+        look.match && spot ? { ...look, linkClass: spot.linkClass } : look,
+        code,
+        links,
+        true,
+        spot?.tag
+      )
     },
     'switcher:place': async (
       _event,
@@ -675,6 +697,42 @@ export function registerIpc(appIcon: string): void {
         )
       await settings.saveSiteSettings(root, { deploy: { exclude } })
     },
+    'details:get': () => siteDetails.detailsState(requireRoot()),
+    'details:mark': (_event, keys: DetailKey[]) => siteDetails.markDetails(requireRoot(), keys),
+    'details:save': (_event, details: SiteDetails) =>
+      siteDetails.saveDetails(requireRoot(), details),
+    'details:unmark': (_event, key: DetailKey) => siteDetails.unmarkDetail(requireRoot(), key),
+    'deploy:domain:replace': async (_event, hostname: string) => {
+      const root = requireRoot()
+      const site = await settings.getSiteSettings(root)
+      if (!site.deploy.domains?.includes(hostname))
+        throw new Error(`${hostname} isn’t one of this project’s custom domains.`)
+      if (!site.deploy.workerName) throw new Error('Publish the site to a Worker first.')
+      return domains.replaceDomainRecords(
+        await credentialsFor(root),
+        site.deploy.workerName,
+        hostname
+      )
+    },
+    'deploy:domain:check': (_event, hostname: string) => domains.checkDomain(hostname),
+    'pages:set-not-page': async (_event, path: string, notPage: boolean) => {
+      const root = requireRoot()
+      const site = await settings.getSiteSettings(root)
+      const own = pagePattern(path)
+      const list = site.notPages ?? []
+      const notPages = notPage
+        ? [...list.filter((pattern) => pattern !== own), own]
+        : list.filter((pattern) => pattern !== own && pattern !== path)
+      const other = notPage ? null : excludedBy(notPages, path)
+      if (other)
+        throw new Error(
+          `${path} is marked by the pattern “${other}” in Project settings → Pages → Not pages. Change it there.`
+        )
+      await settings.saveSiteSettings(root, { notPages })
+      const workspace = await scanWorkspace(root)
+      setWorkspace(workspace)
+      return workspace
+    },
 
     'point:start': (_event, path: string) => pointing.startPointing(path),
     'point:at': (_event, key: string, n: number) => pointing.pointAt(key, n),
@@ -747,6 +805,38 @@ export function registerIpc(appIcon: string): void {
       return postPreview.origin + url
     },
     'gist:fetch': (_event, url: string) => fetchGist(url),
+    'video:fetch': (_event, url: string, ratio?: VideoRatio) =>
+      fetchVideo(requireRoot(), url, ratio),
+    'video:state': () => videos.videoState(requireRoot()),
+    'video:convert-iframes': async () => {
+      const root = requireRoot()
+      const result = await videos.convertIframes(root)
+      setWorkspace(await scanWorkspace(root))
+      return result
+    },
+    'video:set-ask': (_event, ask: boolean) => videos.setVideoAsk(requireRoot(), ask),
+    'video:page': (_event, path: string) => videos.pageVideos(requireRoot(), path),
+    'video:update': (_event, path: string, index: number, edit: VideoEdit) =>
+      videos.updatePageVideo(requireRoot(), path, index, edit),
+    'video:remove': async (_event, path: string, index: number) => {
+      const root = requireRoot()
+      const result = await videos.removePageVideo(root, path, index)
+      setWorkspace(await scanWorkspace(root))
+      return result
+    },
+    'video:insert': async (
+      _event,
+      path: string,
+      locator: ElementLocator,
+      position: FormPosition,
+      info: VideoInfo,
+      caption: string
+    ) => {
+      const root = requireRoot()
+      const result = await insertVideo(root, path, locator, position, info, caption)
+      setWorkspace(await scanWorkspace(root))
+      return result
+    },
     'forms:accounts': () => craftforms.listFormsAccounts(),
     'forms:connect': () => craftforms.connectFormsAccount(),
     'forms:cancel-connect': () => craftforms.cancelFormsConnect(),
@@ -803,6 +893,19 @@ export function registerIpc(appIcon: string): void {
         domain
       )
       setWorkspace(await scanWorkspace(requireRoot()))
+      return result
+    },
+    'forms:page-forms': (_event, path: string) => craftforms.plainFormsOnPage(requireRoot(), path),
+    'page:spot': (_event, path: string, n: number, tag: string) =>
+      spotAt(requireRoot(), path, n, tag),
+    'forms:place': async (
+      _event,
+      path: string,
+      target: craftforms.FormTarget,
+      choice?: Parameters<typeof craftforms.placeCraftForm>[3]
+    ) => {
+      const result = await craftforms.placeCraftForm(requireRoot(), path, target, choice)
+      if (result.done) setWorkspace(await scanWorkspace(requireRoot()))
       return result
     },
     'posts:regenerate': async () => {

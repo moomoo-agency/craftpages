@@ -17,7 +17,7 @@ import { registerSecret } from './redact'
 import { log } from './log'
 import { hasDraft, renderWithDrafts } from './drafts'
 import { writeFiles } from './history'
-import { listFiles } from './workspace'
+import { pageFiles } from './workspace'
 import { getWorkspace } from './state'
 import { isPublished } from './deploy/exclude'
 import {
@@ -29,7 +29,8 @@ import {
   type Document,
   type Element
 } from './html/dom'
-import { resolveLocator } from './html/locator'
+import { insertPatch } from './html/insert'
+import { pageForms } from './html/page-forms'
 import {
   EMBED_KEY,
   LOADER_SRC,
@@ -51,6 +52,9 @@ import type {
   FormsList,
   FormsProject,
   FormPosition,
+  MakeFormResult,
+  PageForm,
+  PageFormField,
   SiteSettings
 } from '../shared/types'
 
@@ -82,7 +86,8 @@ const base64url = (buf: Buffer): string =>
 const deviceName = (): string => hostname().split('.')[0].slice(0, 80)
 
 interface ApiError {
-  error?: { code?: string; message?: string } | string
+  error?: { code?: string; message?: string; upgradeUrl?: string } | string
+  upgradeUrl?: string
 }
 
 async function call<T>(
@@ -111,7 +116,16 @@ async function call<T>(
     const error = typeof data.error === 'string' ? { message: data.error } : data.error
     const failure = new Error(error?.message ?? `CraftForms answered ${response.status}.`)
     ;(failure as Error & { code?: string }).code =
-      error?.code ?? (response.status === 401 ? 'invalid_token' : undefined)
+      error?.code ??
+      (response.status === 401
+        ? 'invalid_token'
+        : // An older server without this route: no error code of ours in the answer.
+          response.status === 404
+          ? 'route_not_found'
+          : undefined)
+    // Limits come with the page that lifts them.
+    const upgradeUrl = data.upgradeUrl ?? error?.upgradeUrl
+    if (upgradeUrl) (failure as Error & { upgradeUrl?: string }).upgradeUrl = upgradeUrl
     throw failure
   }
   return data
@@ -384,9 +398,7 @@ interface Page {
 
 async function publishedPages(root: string): Promise<Page[]> {
   const site = await getSiteSettings(root)
-  const files = (await listFiles(root)).filter(
-    (file) => /\.html?$/.test(file.path) && isPublished(site, file.path)
-  )
+  const files = (await pageFiles(root, site)).filter((file) => isPublished(site, file.path))
   return Promise.all(
     files.map(async (file) => ({
       path: file.path,
@@ -590,15 +602,6 @@ export async function releaseFormEmbed(
   return result
 }
 
-function insertOffset(element: Element, position: FormPosition): number | null {
-  const location = element.sourceCodeLocation
-  if (!location) return null
-  if (position === 'before' || position === 'replace') return location.startOffset
-  if (position === 'after') return location.endOffset
-  if (!location.endTag || !location.startTag) return null // void element: no inside
-  return position === 'start' ? location.startTag.endOffset : location.endTag.startOffset
-}
-
 /**
  * Puts the form at a picked spot: the dashboard's own snippet. The loader goes
  * with it unless the page already loads it (from any CraftForms site's URL
@@ -614,31 +617,13 @@ export async function insertForm(
 ): Promise<{ path: string; key: string; historyId: string }> {
   if (hasDraft(path)) throw new Error('This page has unsaved edits: save or discard them first.')
   const source = await readFile(join(root, path), 'utf8')
-  const target = resolveLocator(parseWithLocations(source), locator)
-  if (!target) throw new Error('The picked element is no longer on the page. Pick it again.')
-  const at = insertOffset(target, position)
-  if (at === null) throw new Error('Can’t put anything inside this element; pick before or after.')
+  const place = insertPatch(source, locator, position)
 
   const { key } = await ensureFormEmbed(root, formId, domain)
   const { loaderUrl } = await formsList(root)
   const loaded = [...source.matchAll(LOADER_SRC)].some((match) => match[1] === loaderUrl)
   const snippet = loaded ? embedDiv(key) : embedSnippet(key, loaderUrl)
-  // Replacing: the snippet takes the element's bytes, indented like it; nothing else moves.
-  const end = target.sourceCodeLocation!.endOffset
-  const indent = source.slice(source.lastIndexOf('\n', at - 1) + 1, at)
-  // On lines of its own, so removing it later gives back the page as it was.
-  const lineStart = source.lastIndexOf('\n', at - 1) + 1
-  const patch =
-    position === 'replace'
-      ? {
-          start: at,
-          end,
-          text: /^[ \t]*$/.test(indent) ? snippet.replace(/\n/g, `\n${indent}`) : snippet
-        }
-      : /^[ \t]*$/.test(source.slice(lineStart, at))
-        ? { start: lineStart, end: lineStart, text: `${snippet}\n` }
-        : { start: at, end: at, text: `\n${snippet}${source[at] === '\n' ? '' : '\n'}` }
-  const content = applyPatches(source, [patch])
+  const content = applyPatches(source, [place(snippet)])
   const historyId = await writeFiles(
     root,
     [{ path, content }],
@@ -1102,4 +1087,237 @@ export async function formPreviewMarkup(root: string, formId: string): Promise<s
     '<style>craftforms-form:not(:defined),craftforms-form[data-craftforms-pending]{visibility:visible!important}</style>'
   // One element: the pointer inserts only the first element of what it's given.
   return `<div data-craftforms-static>${styles}${visible}${data.html}</div>`
+}
+
+// ---------- "Make this a working form" (one click) ----------
+
+/** The page's plain <form>s, for the page editor's "Make this a working form". */
+export async function plainFormsOnPage(root: string, path: string): Promise<PageForm[]> {
+  const source = await readFile(join(root, path), 'utf8')
+  if (GENERATED.test(source)) return [] // blog posts: the Form block
+  return pageForms(source, siteDomainOf(await getSiteSettings(root)))
+}
+
+interface CreatedForm {
+  form: { id: string; title: string; published: boolean; embeddable: boolean }
+  editUrl?: string
+  skipped?: string[]
+}
+
+const codeOf = (error: unknown): string | undefined => (error as { code?: string }).code
+const upgradeOf = (error: unknown): string => (error as { upgradeUrl?: string }).upgradeUrl ?? ''
+
+/** POST /forms: the same form, built on the account's forms site from the page's fields. */
+async function createForm(
+  root: string,
+  form: { title: string; fields: PageFormField[]; submitLabel: string; page: string }
+): Promise<CreatedForm> {
+  const { account, token } = await withToken(root)
+  return call<CreatedForm>(account.service, '/forms', {
+    method: 'POST',
+    token,
+    body: { ...form, source: 'craftpages' }
+  })
+}
+
+/**
+ * The project's account, connecting one first when there is none: the only step that
+ * leaves the app (sign in or sign up in the browser, then Allow).
+ */
+async function ensureProjectAccount(root: string): Promise<FormsAccount> {
+  const bound = await projectAccount(root)
+  if (bound && (await formsToken(bound.id))) return bound
+  const { formsAccounts } = await getAppSettings()
+  const usable: FormsAccount[] = []
+  for (const account of formsAccounts) if (await formsToken(account.id)) usable.push(account)
+  // One account on this computer: that's the one. None, or a choice: sign in.
+  const account = usable.length === 1 && !bound ? usable[0] : await connectFormsAccount()
+  await setFormsProject(root, { account: account.id })
+  return account
+}
+
+/** Fields of the new forms offered for any spot (no page form to copy). */
+const STARTERS: Record<
+  'contact' | 'newsletter',
+  { title: string; submitLabel: string; fields: PageFormField[] }
+> = {
+  contact: {
+    title: 'Contact form',
+    submitLabel: 'Send message',
+    fields: [
+      { label: 'Name', type: 'text', name: 'name', required: true, placeholder: '', options: [] },
+      {
+        label: 'Email',
+        type: 'email',
+        name: 'email',
+        required: true,
+        placeholder: '',
+        options: []
+      },
+      {
+        label: 'Message',
+        type: 'textarea',
+        name: 'message',
+        required: true,
+        placeholder: '',
+        options: []
+      }
+    ]
+  },
+  newsletter: {
+    title: 'Newsletter signup',
+    submitLabel: 'Subscribe',
+    fields: [
+      { label: 'Email', type: 'email', name: 'email', required: true, placeholder: '', options: [] }
+    ]
+  }
+}
+
+/**
+ * POST /site: the account's free forms site. Null when it's there now; otherwise what the
+ * user has to do first (confirm their email, or go to the dashboard).
+ */
+async function startFormsSite(root: string): Promise<MakeFormResult | null> {
+  const { account, token } = await withToken(root)
+  const dashboardUrl = `${account.service}/dashboard`
+  const attempt = (): Promise<unknown> => call(account.service, '/site', { method: 'POST', token })
+  try {
+    await attempt().catch(async (error) => {
+      if (codeOf(error) !== 'insufficient_scope') throw error
+      await connectFormsAccount()
+      await attempt()
+    })
+    return null
+  } catch (error) {
+    const code = codeOf(error)
+    if (code === 'email_unverified') return { done: false, need: 'verify', email: account.email }
+    if (code === 'route_not_found' || code === 'not_invited' || code === 'no_capacity')
+      return { done: false, need: 'site', dashboardUrl }
+    throw error
+  }
+}
+
+/** Where the CraftForms form goes: in place of the page's nth plain form, or at a spot. */
+export type FormTarget = { form: number } | { locator: ElementLocator; position: FormPosition }
+
+/**
+ * One click: connect if needed, build a form in CraftForms (from the page's own form, or a
+ * starter) or use `formId`, and put it at the target as one undoable change. Stops and says
+ * what it needs when it can't go on by itself (a website address, a choice, an upgrade).
+ */
+export async function placeCraftForm(
+  root: string,
+  path: string,
+  target: FormTarget,
+  choice: {
+    title?: string
+    formId?: string
+    domain?: string
+    /** For a spot: which new form. A page form always copies its own fields. */
+    starter?: 'contact' | 'newsletter'
+  } = {}
+): Promise<MakeFormResult> {
+  if (hasDraft(path)) throw new Error('This page has unsaved edits: save or discard them first.')
+  let locator: ElementLocator
+  let position: FormPosition
+  let blueprint: { title: string; submitLabel: string; fields: PageFormField[] }
+  if ('form' in target) {
+    const pageForm = (await plainFormsOnPage(root, path))[target.form]
+    if (!pageForm) throw new Error('That form is no longer on the page. Open the page again.')
+    locator = pageForm.locator
+    position = 'replace'
+    blueprint = {
+      title: pageForm.title,
+      submitLabel: pageForm.submitLabel,
+      fields: pageForm.fields
+    }
+  } else {
+    locator = target.locator
+    position = target.position
+    blueprint = STARTERS[choice.starter ?? 'contact']
+  }
+
+  await ensureProjectAccount(root)
+  if (choice.domain) {
+    const site = await getSiteSettings(root)
+    await setFormsProject(root, { domain: choice.domain, siteAddress: !siteDomainOf(site) })
+  }
+  const { domain } = await formsProject(root)
+  if (!domain) return { done: false, need: 'domain' }
+
+  // Before anything is created: is there a forms site, and a website slot for this address?
+  let list: FormsList
+  try {
+    list = await formsList(root, domain)
+  } catch (error) {
+    if (codeOf(error) !== 'no_forms_site') throw error
+    // A new account has no forms site yet: make the free one now, as the dashboard's
+    // "Start free" would, instead of sending them there.
+    const made = await startFormsSite(root)
+    if (made) return made
+    list = await formsList(root, domain)
+  }
+  if (list.requested?.status === 'over_limit')
+    return { done: false, need: 'upgrade', reason: 'website_limit', upgradeUrl: list.urls.upgrade }
+
+  let formId = choice.formId
+  let title = list.forms.find((form) => form.id === formId)?.title ?? ''
+  let editUrl = ''
+  let skipped: string[] = []
+  if (!formId) {
+    const wanted = {
+      title: (choice.title ?? blueprint.title).trim() || 'Contact form',
+      fields: blueprint.fields,
+      submitLabel: blueprint.submitLabel,
+      page: path
+    }
+    let created: CreatedForm
+    try {
+      created = await createForm(root, wanted)
+    } catch (error) {
+      const code = codeOf(error)
+      if (code === 'insufficient_scope') {
+        // Connected before forms could be created from here: Allow once more.
+        await connectFormsAccount()
+        created = await createForm(root, wanted)
+      } else if (code === 'form_limit') {
+        return {
+          done: false,
+          need: 'pick',
+          reason: 'form_limit',
+          upgradeUrl: upgradeOf(error) || list.urls.upgrade
+        }
+      } else if (code === 'not_found' || code === 'route_not_found') {
+        return { done: false, need: 'pick', reason: 'unsupported', upgradeUrl: '' }
+      } else throw error
+    }
+    formId = created.form.id
+    title = created.form.title
+    editUrl = created.editUrl ?? ''
+    skipped = created.skipped ?? []
+  }
+
+  try {
+    const result = await insertForm(root, path, locator, position, formId, domain)
+    return {
+      done: true,
+      formId,
+      title,
+      created: !choice.formId,
+      editUrl,
+      historyId: result.historyId,
+      domain,
+      skipped,
+      workspaceUrl: `${(await withToken(root)).account.service}/open?to=forms`
+    }
+  } catch (error) {
+    if (codeOf(error) === 'website_limit')
+      return {
+        done: false,
+        need: 'upgrade',
+        reason: 'website_limit',
+        upgradeUrl: upgradeOf(error) || list.urls.upgrade
+      }
+    throw error
+  }
 }

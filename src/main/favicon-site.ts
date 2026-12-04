@@ -13,7 +13,7 @@ import {
   type Patch
 } from './html/dom'
 import { getSiteSettings } from './settings'
-import { listFiles, resolveInWorkspace } from './workspace'
+import { pageFiles, resolveInWorkspace } from './workspace'
 import type { FaviconState, SiteChange } from '../shared/types'
 
 /**
@@ -41,7 +41,7 @@ interface Page {
 }
 
 async function readPages(root: string): Promise<Page[]> {
-  const files = (await listFiles(root)).filter((file) => /\.html?$/i.test(file.path))
+  const files = await pageFiles(root)
   return Promise.all(
     files.map(async (file) => {
       const source = await readFile(join(root, file.path), 'utf8')

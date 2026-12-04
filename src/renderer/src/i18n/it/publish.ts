@@ -9,6 +9,7 @@ const messages: Translation['publish'] = {
   titleAnyPages: 'Pubblica su Cloudflare Pages',
   titleCloudflare: 'Pubblica su Cloudflare',
   titleServer: 'Pubblica nella cartella del server {dir}',
+  titleHost: 'Pubblica su {site}',
   checking: 'Controllo dei file…',
   deployPreview: 'Deploy di anteprima',
   publishProduction: 'Pubblica sul sito online',
@@ -18,6 +19,8 @@ const messages: Translation['publish'] = {
     'Vengono caricati solo i file con contenuto modificato. Un deploy di anteprima ha un suo URL e non tocca il sito online.',
   hintServer:
     'Vengono caricati solo i file cambiati dall’ultima pubblicazione, poi rimossi quelli che hai eliminato. I file sul server che CraftPages non ha caricato restano dove sono.',
+  hintWholeSite:
+    'L’intero sito viene caricato in una volta e sostituisce ciò che c’era, quindi il sito online corrisponde sempre a questa cartella.',
   progressLabel: 'Avanzamento del deploy',
   deployedTo: 'Deploy completato su {url}',
   rolledBack: 'Produzione riportata a {id}.',
@@ -133,7 +136,14 @@ const messages: Translation['publish'] = {
   },
   fileAdded: '(nuovo)',
   fileRemoved: '(rimosso)',
-  fewerFiles: 'Mostra meno'
+  fewerFiles: 'Mostra meno',
+  domainProxied: 'tramite Cloudflare',
+  domainReplaceAsk:
+    'Eliminare questi record perché {domain} punti al Worker? Ciò a cui puntano smette di ricevere visite da questo nome.',
+  domainReplaceConfirm: 'Elimina e collega',
+  domainReplace: { one: 'Sostituisci questo record…', other: 'Sostituisci questi {count} record…' },
+  domainWorking: 'In corso…',
+  domainCheck: 'Controlla di nuovo'
 }
 
 export default messages

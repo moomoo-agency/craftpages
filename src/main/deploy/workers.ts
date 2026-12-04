@@ -11,12 +11,14 @@ import {
   saveState,
   type Credentials
 } from './cloudflare'
+import { attachDomains } from './domains'
 import { optimizeSignature } from './optimize'
 import type {
   CloudflareWorker,
   Deployment,
   DeployProgress,
   DeployResult,
+  DomainStatus,
   ForeignDeploy,
   SiteSettings
 } from '../../shared/types'
@@ -206,12 +208,18 @@ export async function deployWorker(
     await uploadScript(creds, name, metadata, true)
   }
 
-  // Reachable at name.<account>.workers.dev (a custom domain can be added in Cloudflare).
+  // Reachable at name.<account>.workers.dev, and at the project's custom domains.
   await call(creds.token, `${scriptPath(creds, name)}/subdomain`, {
     method: 'POST',
     body: JSON.stringify({ enabled: true, previews_enabled: false })
   }).catch(() => null)
   const url = await workerUrl(creds, name)
+  const hostnames = site.deploy.domains ?? []
+  let domains: DomainStatus[] | undefined
+  if (hostnames.length) {
+    onProgress({ phase: 'deploy', message: `Attaching ${hostnames.join(', ')}…` })
+    domains = await attachDomains(creds, name, hostnames)
+  }
 
   const deployments = await listWorkerDeployments(creds, name).catch(() => [])
   const id = deployments[0]?.id ?? name
@@ -221,13 +229,25 @@ export async function deployWorker(
     { id, url, branch: 'production' },
     optimizeSignature(site.optimize, false)
   )
+  const live = domains?.find((domain) => domain.state === 'attached')
+  const trouble = domains?.filter((domain) => domain.state !== 'attached') ?? []
   onProgress({
     phase: 'done',
-    message: url
-      ? `Deployed: ${url}`
-      : 'Deployed. The account has no workers.dev subdomain yet: add one, or a custom domain, in Cloudflare.'
+    message:
+      (live
+        ? `Deployed: https://${live.hostname}`
+        : url
+          ? `Deployed: ${url}`
+          : 'Deployed. The account has no workers.dev subdomain yet: add one, or a custom domain, in Cloudflare.') +
+      (trouble.length ? ` · ${trouble.map((domain) => domain.message).join(' ')}` : '')
   })
-  return { id, url, uploaded: total, total: files.length }
+  return {
+    id,
+    url: live ? `https://${live.hostname}` : url,
+    uploaded: total,
+    total: files.length,
+    ...(domains ? { domains } : {})
+  }
 }
 
 async function uploadScript(

@@ -35,7 +35,7 @@ import {
 } from './posts'
 import { APP_DIR, getSiteSettings, saveSiteSettings } from './settings'
 import { isPublished, pagePattern } from './deploy/exclude'
-import { listFiles, resolveInWorkspace } from './workspace'
+import { listFiles, pageFiles, resolveInWorkspace } from './workspace'
 import { sizeBodyImages } from './media'
 import { SocialImages, focusOf, type SocialImage } from './social-image'
 import { fillSwitchers, withFlags } from './language-switcher'
@@ -61,6 +61,8 @@ import type {
 import blocksCss from './blog-blocks.css?raw'
 import lightboxJs from './blog-lightbox.js?raw'
 import codeJs from './blog-code.js?raw'
+import videoCss from './video/craftpages-video.css?raw'
+import { VIDEO_ATTR, videoScriptTag } from '../shared/video'
 import codeCss from '../shared/code-block.css?raw'
 
 /**
@@ -256,6 +258,7 @@ function sharedHead(site: SiteSettings, body = ''): string[] {
       ? [`<script src="/${LIGHTBOX_JS}" defer></script>`]
       : []),
     ...(body.includes('cp-code--copy') ? [`<script src="/${CODE_JS}" defer></script>`] : []),
+    ...(body.includes(VIDEO_ATTR) ? [videoScriptTag()] : []),
     `<link rel="alternate" type="application/rss+xml" title="${escapeText(site.siteName)}" href="${listPath(site.blog.listPath)}feed.xml">`
   ]
 }
@@ -441,7 +444,7 @@ async function languageBlogs(
   const blogs = new Map<string, LanguageBlog>([['', { code: '', site: ctx.site, ctx, listSource }]])
   const { site } = ctx
   if (site.languages.length < 2) return blogs
-  const pages = (await listFiles(root)).map((file) => file.path).filter((p) => /\.html?$/.test(p))
+  const pages = (await pageFiles(root, site)).map((file) => file.path)
   for (const language of site.languages) {
     if (!language.path) continue
     const reference =
@@ -956,7 +959,7 @@ export async function generateBlog(
     const feedUrl = `${listPath(own.blog.listPath)}feed.xml`
     outputs.set(feedUrl.replace(/^\//, ''), rss(own, items))
   }
-  outputs.set(BLOCKS_CSS, `${blocksCss}\n${codeCss}`)
+  outputs.set(BLOCKS_CSS, `${blocksCss}\n${codeCss}\n${videoCss}`)
   outputs.set(LIGHTBOX_JS, lightboxJs)
   outputs.set(CODE_JS, codeJs)
 

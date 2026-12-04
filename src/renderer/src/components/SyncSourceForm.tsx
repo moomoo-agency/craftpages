@@ -3,7 +3,7 @@ import { Explainer, Field } from './Field'
 import RemoteFolder from './RemoteFolder'
 import TokenUpgrade from './TokenUpgrade'
 import { useT } from '../i18n'
-import { isServerConnection } from '../../../shared/types'
+import { isHostConnection, isServerConnection } from '../../../shared/types'
 import type { ConnectionsView, SyncSource, TokenCheck } from '../../../shared/types'
 
 interface Props {
@@ -40,7 +40,7 @@ export default function SyncSourceForm({
   }, [])
 
   const fitting = (connections?.connections ?? []).filter((c) =>
-    value.mode === 'cloudflare' ? !isServerConnection(c.type) : isServerConnection(c.type)
+    value.mode === 'cloudflare' ? !isHostConnection(c.type) : isServerConnection(c.type)
   )
   const chosen = fitting.find((c) => c.id === value.connection)
 

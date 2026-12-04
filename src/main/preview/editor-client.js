@@ -3,7 +3,7 @@
  * text elements editable on click, keeps a mini toolbar for bold / italic /
  * link, and talks to the app through postMessage:
  *
- *   → parent: ready, draft (every change, live), select, image, component, shortcut
+ *   → parent: ready, draft (every change, live), select, image, component, shortcut, spot (right-click)
  *   ← parent: apply (saved drafts on load), set-image, select-image, deselect, focus-component,
  *             strings (the app's language and the OS shortcut modifier)
  *
@@ -95,6 +95,7 @@
     ITEM_ACTIVE,
     COUNT,
     PEEK,
+    'data-cms-el',
     'contenteditable',
     'spellcheck'
   ]
@@ -1477,6 +1478,22 @@
 
   document.addEventListener('input', (event) => {
     if (active && active.contains(event.target)) markDirty(active)
+  })
+
+  // Right-click: the app's menu for that spot (add a form or a video, make a form work).
+  // Every element of the page carries its number (data-cms-el); the editor's own UI doesn't.
+  document.addEventListener('contextmenu', (event) => {
+    const target = event.target instanceof Element ? event.target : null
+    const spot = target && target.closest('[data-cms-el]')
+    if (!spot) return
+    event.preventDefault()
+    post({
+      type: 'spot',
+      n: Number(spot.getAttribute('data-cms-el')),
+      tag: spot.tagName.toLowerCase(),
+      x: event.clientX,
+      y: event.clientY
+    })
   })
 
   document.addEventListener('keydown', (event) => {

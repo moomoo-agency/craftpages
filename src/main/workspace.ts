@@ -1,8 +1,9 @@
 import { readdir, readFile, stat } from 'fs/promises'
 import { basename, join, relative, resolve, sep } from 'path'
 import { parse } from 'parse5'
+import { isNotPage } from './deploy/exclude'
 import { getSiteSettings } from './settings'
-import type { PageEntry, Workspace } from '../shared/types'
+import type { PageEntry, SiteSettings, Workspace } from '../shared/types'
 
 // Folders that are never part of the site: app data, tooling, VCS.
 export const SKIP_DIRS = new Set(['.sitecms', 'node_modules', '.git', '.idea', '.vscode'])
@@ -28,6 +29,17 @@ export async function listFiles(root: string, dir = ''): Promise<FileEntry[]> {
     })
   )
   return nested.flat().sort((a, b) => a.path.localeCompare(b.path))
+}
+
+/**
+ * The site's HTML pages: every `.html` file except those marked as not pages (games, apps:
+ * `site.notPages`). Pages left out of publishing are included; callers that care filter them.
+ */
+export async function pageFiles(root: string, site?: SiteSettings): Promise<FileEntry[]> {
+  const settings = site ?? (await getSiteSettings(root))
+  return (await listFiles(root)).filter(
+    (file) => /\.html?$/i.test(file.path) && !isNotPage(settings, file.path)
+  )
 }
 
 /**
@@ -81,18 +93,49 @@ function findTitle(node: Node): string | null {
   return null
 }
 
+/**
+ * A browser game or app rather than a page: a lot of inline script, or a canvas, with hardly
+ * any text to read. Regular expressions only (it runs on every file of the site).
+ */
+export function looksLikeApp(html: string): boolean {
+  let script = 0
+  for (const match of html.matchAll(/<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script\s*>/gi))
+    script += match[1].length
+  const body = html.match(/<body\b[^>]*>([\s\S]*)$/i)?.[1] ?? html
+  const text = body
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|template|svg|noscript)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&[a-z#0-9]+;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const canvas = /<canvas\b/i.test(body)
+  return (script > 40_000 && text.length < 1500) || (canvas && text.length < 400)
+}
+
 async function readPage(root: string, entry: FileEntry): Promise<PageEntry> {
   const html = await readFile(join(root, entry.path), 'utf8')
   return {
     path: entry.path,
     title: findTitle(parse(html) as Node) || entry.path,
-    bytes: entry.bytes
+    bytes: entry.bytes,
+    ...(looksLikeApp(html) ? { looksLikeApp: true } : {})
   }
 }
 
 export async function scanWorkspace(root: string): Promise<Workspace> {
+  const site = await getSiteSettings(root)
   const files = (await listFiles(root)).filter((file) => file.path.endsWith('.html'))
-  const pages = await Promise.all(files.map((file) => readPage(root, file)))
-  const { siteName } = await getSiteSettings(root)
-  return { root, name: siteName.trim() || basename(root), folder: basename(root), pages }
+  const all = await Promise.all(files.map((file) => readPage(root, file)))
+  const pages = all.filter((page) => !isNotPage(site, page.path))
+  const notPages = all
+    .filter((page) => isNotPage(site, page.path))
+    .map((page) => ({ path: page.path, title: page.title, bytes: page.bytes }))
+  return {
+    root,
+    name: site.siteName.trim() || basename(root),
+    folder: basename(root),
+    pages,
+    notPages
+  }
 }

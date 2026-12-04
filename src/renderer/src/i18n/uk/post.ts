@@ -166,6 +166,26 @@ const messages: Translation['post'] = {
   gistLatestHelp: 'Допис зберігає копію, отриману тут. Оновіть, щоб отримати останню версію gist.',
   gistPinnedHelp: 'Посилання вказує на ревізію, тож оновлення лишається на цій версії.',
   gistEmpty: 'У цьому gist немає файлів.',
+  videoTitle: 'Відео',
+  videoDescription:
+    'Відео з YouTube або Vimeo. Сторінка нічого не завантажує з цих сайтів, доки читач не натисне «Відтворити».',
+  videoInstructions:
+    'Вставте посилання на YouTube або Vimeo. Обкладинка зберігається на вашому сайті, а відео відтворюється з youtube-nocookie.com.',
+  videoUrl: 'Посилання на відео',
+  videoEmbed: 'Вбудувати',
+  videoReplace: 'Замінити відео',
+  videoPanel: 'Відео',
+  videoPosterTitle: 'Назва на обкладинці',
+  videoPosterTitleHelp:
+    'Це також назва плеєра для екранних читачів. Залиште порожнім, щоб не показувати.',
+  videoRatio: 'Формат',
+  videoStart: 'Почати з',
+  videoStartHelp: 'Секунди або хвилини:секунди, напр. 1:30.',
+  videoStartInvalid: 'Вкажіть початок у секундах або хвилинах:секундах, напр. 1:30.',
+  videoRefresh: 'Знову взяти обкладинку з {site}',
+  videoPrivacyHelp:
+    'Читачів, які не дозволили вбудований вміст, спершу запитають, перш ніж відтворити відео.',
+  videoCaption: 'Додати підпис',
   formTitle: 'Форма',
   formDescription: 'Форма з вашого акаунта CraftForms: контакт, бронювання чи замовлення.',
   formInstructions:

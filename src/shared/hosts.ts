@@ -43,3 +43,50 @@ export function hostPreset(connection: { type: string; host?: string }): HostPre
   const host = connection.host.trim().toLowerCase()
   return HOST_PRESETS.find((preset) => preset.host === host)
 }
+
+/**
+ * Static hosts reached through their own API with a key (no address, port or login).
+ * Each connection is one site: `username` holds the site's name.
+ */
+export interface ApiHost {
+  name: string
+  /** The API's host, stored as the connection's `host`. */
+  host: string
+  /** Where the user gets the key. */
+  keyUrl: string
+  /** The user types the site's name (statichost.eu); otherwise the API says it (Neocities). */
+  askSiteName: boolean
+  /** The site's address on the host's own domain. */
+  siteUrl: (site: string) => string
+}
+
+export const API_HOSTS: Record<'neocities' | 'statichost', ApiHost> = {
+  neocities: {
+    name: 'Neocities',
+    host: 'neocities.org',
+    keyUrl: 'https://neocities.org/settings',
+    askSiteName: false,
+    siteUrl: (site) => `https://${site}.neocities.org/`
+  },
+  statichost: {
+    name: 'statichost.eu',
+    host: 'builder.statichost.eu',
+    keyUrl: 'https://builder.statichost.eu/account',
+    askSiteName: true,
+    // New teams get <site>.statichost.page (statichost.eu/docs/domains, 2026-11).
+    siteUrl: (site) => `https://${site}.statichost.page/`
+  }
+}
+
+/** The API host a connection type belongs to, if it is one. */
+export const apiHost = (type: string): ApiHost | undefined =>
+  (API_HOSTS as Record<string, ApiHost>)[type]
+
+/** "cptest.neocities.org": the site's address without scheme or slash. */
+export const apiHostSite = (type: string, site: string | undefined): string =>
+  site && apiHost(type)
+    ? apiHost(type)!
+        .siteUrl(site)
+        .replace(/^https:\/\//, '')
+        .replace(/\/$/, '')
+    : ''

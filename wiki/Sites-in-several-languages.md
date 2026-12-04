@@ -59,21 +59,51 @@ Search engines want full addresses in the links between translations. Fill in **
 Each link goes to the same page in that language.
 
 1. **Where:** click where it goes in your header or menu, then choose before, after or inside.
-   Add it to every page with that part, in every language, or to this page only.
+   Click the menu itself and it goes after the menu's links; click a single link and it goes
+   next to it. Add it to every page with that part, in every language, or to this page only.
 2. **Look:**
    - **Layout:** all languages in a row, or a **dropdown** that shows only the current
      language and opens a list of the others.
    - **Show:** text, flag, or flag and text, with your own labels (EN, IT… by default).
+   - **Look like the menu:** off, the switcher's links are plain text whatever your menu's CSS
+     does to links. On, they get the class of your menu's links and keep its styles.
    - **Languages this page isn't translated into:** leave them out (the default), or link to
-     that language's home page. A page with no translation at all shows no switcher, until one
-     is added.
+     that language's home page. A page with no translation at all shows no switcher until one
+     is added. The app lists those pages after placing the switcher, and Translations marks
+     them **Switcher hidden**.
 
 The switcher is plain HTML with its styles inline, and the flags are small files in
-`assets/craftpages-flags/`. The dropdown works without JavaScript; a few lines of script close
-it on a click elsewhere or Escape. Its list is white with dark text; set
-`--craftpages-languages-bg` and `--craftpages-languages-fg` in your CSS to change that. It
-updates itself when you add a page or a language. **Change look…** restyles every switcher;
+`assets/craftpages-flags/`. Inside a menu's `<nav>` it's a `<div role="group">`, and inside a
+`<ul>` it gets its own `<li>`. The dropdown works without JavaScript. Its style and the few
+lines of script that close it on a click elsewhere or Escape are files in your site
+(`assets/craftpages-languages.css` and `.js`), so a strict Content Security Policy
+(`script-src 'self'`) doesn't block them. These CSS variables change its look without
+`!important`:
+
+| Variable | What it sets | Default |
+|---|---|---|
+| `--craftpages-languages-bg`, `--craftpages-languages-fg` | The dropdown list's background and text | white, dark grey |
+| `--craftpages-languages-border`, `--craftpages-languages-radius`, `--craftpages-languages-shadow` | The dropdown list's border, corners and shadow | none, 8px, a soft shadow |
+| `--craftpages-languages-pad` | Padding of the dropdown's button | 0 |
+| `--craftpages-languages-weight` | Weight of the current language | inherit (row: 600) |
+
+It updates itself when you add a page or a language. **Change look…** restyles every switcher;
 **Remove** takes them all off.
+
+## og:locale
+
+Pages with Open Graph tags get `og:locale` for their language (`it_IT`, `en_US`…) and
+`og:locale:alternate` for their other versions, when you copy a page or press **Update
+pages**. The locale comes from the **og:locale** column in Languages if you set one (`en_GB`),
+else from what the page already says if it's for that language, else the usual one for the
+language.
+
+## Games and apps
+
+A browser game or app saved as an HTML file isn't a page to translate. Mark it **Not a page**
+in Pages (files that look like one are labelled), or list patterns such as `games/*/play/**`
+in Project settings → Publishing → **Not pages**. It's still published, but languages, the
+switcher, the SEO check, the sitemap and search leave it alone.
 
 ## Blog and search
 

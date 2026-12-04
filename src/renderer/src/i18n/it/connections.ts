@@ -3,9 +3,9 @@ import type { Translation } from '../types'
 const messages: Translation['connections'] = {
   title: 'Connessioni di deploy',
   descriptionKeychain:
-    'Dove vengono pubblicati i siti: account Cloudflare (tuoi o di clienti) e hosting via FTP o SFTP. Ogni progetto ne sceglie uno. Token e password sono salvati nel portachiavi del sistema, mai nella cartella del progetto.',
+    'Dove vengono pubblicati i siti: account Cloudflare (tuoi o di clienti) e hosting web (FTP, SFTP, Neocities, statichost.eu). Ogni progetto ne sceglie uno. Token e password sono salvati nel portachiavi del sistema, mai nella cartella del progetto.',
   descriptionMemory:
-    'Dove vengono pubblicati i siti: account Cloudflare (tuoi o di clienti) e hosting via FTP o SFTP. Ogni progetto ne sceglie uno. Nessun portachiavi trovato: token e password restano solo in memoria e si perdono alla chiusura. Mai nella cartella del progetto.',
+    'Dove vengono pubblicati i siti: account Cloudflare (tuoi o di clienti) e hosting web (FTP, SFTP, Neocities, statichost.eu). Ogni progetto ne sceglie uno. Nessun portachiavi trovato: token e password restano solo in memoria e si perdono alla chiusura. Mai nella cartella del progetto.',
   add: 'Aggiungi connessione…',
   empty: 'Ancora nessuna connessione. Aggiungine una per pubblicare i tuoi progetti.',
   tokenSaved: 'Token salvato',
@@ -102,6 +102,28 @@ const messages: Translation['connections'] = {
   type_cloudflare: 'Cloudflare (Workers)',
   type_sftp: 'SFTP (consigliato)',
   type_ftp: 'FTP / FTPS',
+  type_neocities: 'Neocities',
+  type_statichost: 'statichost.eu',
+  apiHostTitle: 'Pubblicare su {name}',
+  apiHostOpen: 'Apri {name}',
+  statichostBody:
+    'CraftPages invia l’intero sito a statichost.eu in un solo caricamento, come fa il suo strumento a riga di comando, e statichost.eu sostituisce ciò che c’era. Legge _redirects, _headers e 404.html dal tuo sito. Crea il token API in Account su builder.statichost.eu.',
+  siteName: 'Nome del sito',
+  siteNameHint:
+    'Il nome del sito su {name}, come nella sua dashboard (es. my-site). Una connessione per sito.',
+  statichostKeyHint:
+    'Conservato nel portachiavi di sistema. statichost.eu lo verifica alla prima pubblicazione.',
+  savedStatichost:
+    '“{name}” salvato: pubblica su {site}. Il token viene verificato alla prima pubblicazione.',
+  savedApiHost: '“{name}” salvato: pubblica su {site}.',
+  apiKeySaved: 'Chiave API salvata',
+  noApiKey: 'Nessuna chiave API',
+  neocitiesBody:
+    'CraftPages pubblica tramite l’API di Neocities, un sito per chiave API, e carica solo ciò che è cambiato. I siti gratuiti accettano solo file web (niente .htaccess o video): il resto viene saltato e indicato dopo la pubblicazione. Trovi la chiave in Neocities → Settings → il tuo sito → API key.',
+  apiKey: 'Chiave API',
+  apiKeyHint:
+    'Conservata nel portachiavi di sistema. Al salvataggio viene verificata con Neocities, che indica a quale sito appartiene.',
+  apiKeyPaste: 'Incolla la chiave API',
   namePlaceholderServer: 'Il mio hosting',
   host: 'Server',
   hostHint: 'Dal pannello del tuo hosting, es. ftp.example.com.',

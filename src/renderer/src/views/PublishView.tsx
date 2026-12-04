@@ -6,17 +6,20 @@ import ScheduledSection from '../components/ScheduledSection'
 import VersionsSection from '../components/VersionsSection'
 import { FEATURES } from '../../../shared/features'
 import { addressOfFile } from '../../../shared/blog-urls'
+import { apiHostSite } from '../../../shared/hosts'
+import DomainResults from '../components/DomainResults'
 import { useT } from '../i18n'
 import { errorMessage, formatDate, useAppEvent } from '../lib/api'
 import type {
-  ForeignDeploy,
-  PublishCheck,
   DeployProgress,
   DeployStatus,
-  Deployment,
   DeployTarget,
+  Deployment,
+  DomainStatus,
   DraftState,
+  ForeignDeploy,
   FormsEmbed,
+  PublishCheck,
   SiteSettings,
   Workspace
 } from '../../../shared/types'
@@ -49,6 +52,28 @@ export default function PublishView({
   const [error, setError] = useState<string | null>(null)
   const [listError, setListError] = useState<string | null>(null)
   const [site, setSite] = useState<SiteSettings | null>(null)
+  /** An API host's site (Neocities): named in the title instead of a server folder. */
+  const [hostSite, setHostSite] = useState<string | null>(null)
+  /** statichost.eu: the whole site goes up each time. */
+  const [wholeSite, setWholeSite] = useState(false)
+  useEffect(() => {
+    let live = true
+    const id = site?.deploy.connection
+    if (!id || site?.deploy.target !== 'server') return
+    window.api.listConnections().then(
+      (view) => {
+        const connection = view.connections.find((c) => c.id === id)
+        if (live) {
+          setHostSite(connection ? apiHostSite(connection.type, connection.username) || null : null)
+          setWholeSite(connection?.type === 'statichost')
+        }
+      },
+      () => null
+    )
+    return () => {
+      live = false
+    }
+  }, [site?.deploy.connection, site?.deploy.target])
   // The production deployment waiting for a second click to roll back to.
   const [confirming, setConfirming] = useState<string | null>(null)
   // The live version, when it wasn't published from this folder: shown before publishing over it.
@@ -58,6 +83,8 @@ export default function PublishView({
   const [live, setLive] = useState(false)
   /** With sync on: the other computers' changes that came in before the last publish. */
   const [brought, setBrought] = useState<PublishCheck['brought']>(null)
+  /** Workers: how the custom domains went on the last publish from here. */
+  const [domains, setDomains] = useState<DomainStatus[] | null>(null)
 
   const root = workspace?.root
   // Only the latest status ask counts (one asked mid-publish can come back last).
@@ -170,7 +197,9 @@ export default function PublishView({
           return
         }
       }
-      await window.api.deploy(target, force)
+      setDomains(null)
+      const result = await window.api.deploy(target, force)
+      setDomains(result.domains?.length ? result.domains : null)
       if (target === 'production') setLive(true)
       setVersionsToken((n) => n + 1)
       await refresh()
@@ -212,7 +241,9 @@ export default function PublishView({
   const title = !site
     ? t('publish.titleCloudflare')
     : onServer
-      ? t('publish.titleServer', { dir: site.deploy.remoteDir || '/' })
+      ? hostSite
+        ? t('publish.titleHost', { site: hostSite })
+        : t('publish.titleServer', { dir: site.deploy.remoteDir || '/' })
       : isWorker
         ? site.deploy.workerName
           ? t('publish.titleWorker', { name: site.deploy.workerName })
@@ -404,7 +435,13 @@ export default function PublishView({
         )}
         <Explainer>
           {t(
-            onServer ? 'publish.hintServer' : isWorker ? 'publish.hintWorker' : 'publish.hintPages'
+            onServer
+              ? wholeSite
+                ? 'publish.hintWholeSite'
+                : 'publish.hintServer'
+              : isWorker
+                ? 'publish.hintWorker'
+                : 'publish.hintPages'
           )}
         </Explainer>
         <div className="progress" role="status" aria-live="polite">
@@ -437,6 +474,7 @@ export default function PublishView({
             </span>
           )}
         </div>
+        {domains && <DomainResults domains={domains} onChange={setDomains} />}
         {live && !running && (
           <div className="publish__live" role="status">
             <Notice kind="success">

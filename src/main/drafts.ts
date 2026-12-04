@@ -1,5 +1,5 @@
 import { createHash } from 'crypto'
-import { mkdirSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, writeFileSync } from 'fs'
 import { mkdir, readFile, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { applyPatches, attr, children, type Element } from './html/dom'
@@ -74,7 +74,7 @@ async function flush(): Promise<void> {
   persistTimer = null
   const job = pending
   pending = null
-  if (!job) return
+  if (!job || !existsSync(job.root)) return // the project folder was moved or deleted
   await mkdir(join(job.root, APP_DIR), { recursive: true })
   await writeFile(draftsFile(job.root), JSON.stringify(JSON.parse(job.text), null, 2))
 }
@@ -84,7 +84,7 @@ export function flushDraftsSync(): void {
   if (persistTimer) clearTimeout(persistTimer)
   const job = pending
   pending = null
-  if (!job) return
+  if (!job || !existsSync(job.root)) return // the project folder was moved or deleted
   mkdirSync(join(job.root, APP_DIR), { recursive: true })
   writeFileSync(draftsFile(job.root), JSON.stringify(JSON.parse(job.text), null, 2))
 }

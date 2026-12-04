@@ -7,7 +7,7 @@ import { hasDraft } from './drafts'
 import { writeFiles, type FileWrite } from './history'
 import { applyPatches, attr, attrPatches, parseWithLocations, walk, type Patch } from './html/dom'
 import { APP_DIR, getSiteSettings } from './settings'
-import { listFiles, resolveInWorkspace } from './workspace'
+import { pageFiles, resolveInWorkspace } from './workspace'
 import { fileOfPath, listPath } from '../shared/blog-urls'
 import type { LayoutLinks, LayoutLinksFix, SiteSettings } from '../shared/types'
 
@@ -98,9 +98,8 @@ interface PageFix {
 
 async function scan(root: string, s: Scope): Promise<PageFix[]> {
   const fixes: PageFix[] = []
-  for (const file of await listFiles(root)) {
-    if (!/\.html?$/.test(file.path) || file.path.startsWith(APP_DIR) || s.skip.has(file.path))
-      continue
+  for (const file of await pageFiles(root)) {
+    if (file.path.startsWith(APP_DIR) || s.skip.has(file.path)) continue
     const source = await readFile(resolveInWorkspace(root, file.path), 'utf8').catch(() => null)
     if (source === null) continue
     const patches: Patch[] = []

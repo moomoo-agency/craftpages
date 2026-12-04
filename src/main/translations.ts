@@ -16,8 +16,15 @@ import {
   type Element,
   type Patch
 } from './html/dom'
-import { analyze, needsUpdate, switcherLinks, updatedPage, type Analysis } from './languages'
-import { SWITCHER_ATTR, fillSwitchers, withFlags } from './language-switcher'
+import {
+  analyze,
+  hiddenSwitcherOn,
+  needsUpdate,
+  switcherLinks,
+  updatedPage,
+  type Analysis
+} from './languages'
+import { SWITCHER_ATTR, fillSwitchers, hasHiddenSwitcher, withFlags } from './language-switcher'
 import { APP_DIR, getSiteSettings } from './settings'
 import { fileFor, resolveLink, urlOfPage } from './site-paths'
 import { getWorkspace } from './state'
@@ -198,6 +205,26 @@ async function inLine(
 
 // ---------- Status ----------
 
+/**
+ * Whether a page is still mostly its source's text: most of the source's text blocks (the
+ * ones with words in them) read the same in it. A copy nobody translated yet, as opposed to
+ * a translation made outside the app.
+ */
+export function mostlyUntranslated(
+  source: Record<string, string>,
+  page: Record<string, string>
+): boolean {
+  // Sentences, not labels: a menu, a brand or a product name often stays the same.
+  const worded = Object.entries(source).filter(
+    ([key, text]) =>
+      key !== '@title' && text.length >= 20 && /\p{L}{3}/u.test(text) && text.includes(' ')
+  )
+  if (worded.length < 2) return false
+  const pageTexts = new Set(Object.values(page))
+  const same = worded.filter(([key, text]) => page[key] === text || pageTexts.has(text)).length
+  return same / worded.length >= 0.6
+}
+
 /** The page a translation is measured against: its group's root-language page. */
 function sourceOf(analysis: Analysis, path: string): string | null {
   const root = rootLanguage(analysis.languages)
@@ -218,14 +245,17 @@ async function statusOf(
   const hash = await textHash(root, source)
   const record = store.pages[path]
   if (!record || record.source !== source) {
-    // Not tracked yet (a translation from before, or linked to another page now): it counts
-    // as up to date from here on, so later changes to its source show.
-    store.pages[path] = {
-      source,
-      hash,
-      translated: record?.translated ?? true,
-      texts: await sourceBlocks(root, source)
-    }
+    // Not tracked yet (a translation made outside the app, or linked to another page now): it
+    // counts as translated and up to date from here on, so later changes to its source show.
+    // Unless it's still mostly the source's own text: a copy that wasn't translated yet.
+    const texts = await sourceBlocks(root, source)
+    const translated =
+      record?.translated ??
+      !mostlyUntranslated(
+        texts,
+        textBlocks(await readFile(join(root, path), 'utf8').catch(() => ''))
+      )
+    store.pages[path] = { source, hash, translated, texts }
     return { status: store.pages[path].translated ? 'translated' : 'needs', changed: true }
   }
   if (!record.translated) return { status: 'needs', changed: false }
@@ -255,7 +285,7 @@ export async function translationsGrid(root: string): Promise<TranslationRow[]> 
   if (site.languages.length < 2) return []
   const analysis = await analyze(root, site)
   const store = await readStore(root)
-  const titles = new Map(getWorkspace()?.pages.map((page) => [page.path, page.title]) ?? [])
+  const entries = new Map(getWorkspace()?.pages.map((page) => [page.path, page]) ?? [])
   const rootCode = rootLanguage(site.languages)!.code
   const rows: TranslationRow[] = []
   const seen = new Set<object>()
@@ -270,11 +300,16 @@ export async function translationsGrid(root: string): Promise<TranslationRow[]> 
     const group = analysis.groupOf.get(path)!
     if (seen.has(group)) continue
     seen.add(group)
-    const row: TranslationRow = { title: titles.get(path) || path, pages: {} }
+    const row: TranslationRow = { title: entries.get(path)?.title || path, pages: {} }
+    if (entries.get(path)?.looksLikeApp) row.looksLikeApp = true
     for (const [code, page] of Object.entries(group.pages)) {
       const result = await statusOf(root, analysis, store, page)
       changed ||= result.changed
-      row.pages[code] = { path: page, status: result.status }
+      row.pages[code] = {
+        path: page,
+        status: result.status,
+        ...((await hiddenSwitcherOn(root, page)) ? { hiddenSwitcher: true } : {})
+      }
     }
     rows.push(row)
   }
@@ -502,7 +537,7 @@ export async function copyToLanguage(
           fillSwitchers(text, site, after.codeOf.get(path)!, switcherLinks(after, path)) !== text,
         () => false
       ))
-    if (!isCopy && !update.lang && !update.links && !switcher) continue
+    if (!isCopy && !update.lang && !update.links && !update.locale && !switcher) continue
     if (!isCopy && hasDraft(path)) continue
     const source = isCopy ? overlay.get(path)! : await readFile(join(root, path), 'utf8')
     const next = updatedPage(after, path, source)
@@ -519,5 +554,14 @@ export async function copyToLanguage(
     if (source) store.pages[to] = await inLine(root, source, false)
   }
   await writeStore(root, store)
-  return { created: [...planned.values()], skipped, historyId }
+  // Pages whose switcher still has nothing to switch to: the app says so.
+  const written = new Map(writes.map((write) => [write.path, write.content]))
+  const hidden: string[] = []
+  for (const path of after.pages) {
+    const content = written.get(path)
+    const hiddenNow =
+      typeof content === 'string' ? hasHiddenSwitcher(content) : await hiddenSwitcherOn(root, path)
+    if (hiddenNow) hidden.push(path)
+  }
+  return { created: [...planned.values()], skipped, historyId, hidden }
 }

@@ -1,4 +1,12 @@
 import type { TrackingInput, TrackingState } from './tracking'
+import type {
+  PageVideo,
+  VideoChange,
+  VideoEdit,
+  VideoInfo,
+  VideoRatio,
+  VideoSiteState
+} from './video'
 export type ThemeSource = 'system' | 'light' | 'dark'
 
 export interface PageEntry {
@@ -6,6 +14,11 @@ export interface PageEntry {
   path: string
   title: string
   bytes: number
+  /**
+   * Looks like a browser game or app rather than a page (lots of script, a canvas, hardly any
+   * text): the app offers to mark it as not a page.
+   */
+  looksLikeApp?: boolean
 }
 
 export interface Workspace {
@@ -15,6 +28,8 @@ export interface Workspace {
   /** Folder name: the stable id the AI connection names the project by. */
   folder: string
   pages: PageEntry[]
+  /** HTML files marked as not pages (`site.notPages`): published as files only. */
+  notPages: PageEntry[]
 }
 
 // ---------- Settings ----------
@@ -169,11 +184,110 @@ export interface FormsAccountInfo {
   urls: { dashboard: string; billing: string; connectedApps: string }
 }
 
-/** Cloudflare (the id predates Workers), or any web host reached over FTP / SFTP. */
-export type DeployConnectionType = 'cloudflare-pages' | 'ftp' | 'sftp'
+/** A field read from a page's own <form>, sent to CraftForms to build the same form. */
+export interface PageFormField {
+  label: string
+  type:
+    | 'text'
+    | 'email'
+    | 'tel'
+    | 'url'
+    | 'number'
+    | 'date'
+    | 'textarea'
+    | 'select'
+    | 'radio'
+    | 'checkbox'
+    | 'checkboxes'
+    | 'file'
+  /** The input's name on the page, when it had one. */
+  name: string
+  required: boolean
+  placeholder: string
+  /** select, radio and checkboxes. */
+  options: string[]
+}
 
+/** A plain <form> on a page (not a CraftForms embed), for "Make this a working form". */
+export interface PageForm {
+  /** Its place among the page's plain forms. */
+  index: number
+  locator: ElementLocator
+  /** From aria-label, the nearest heading before it, or ''. */
+  title: string
+  fields: PageFormField[]
+  submitLabel: string
+  /**
+   * Where it sends today: '' (nowhere, the page itself, '#' or a page on this site),
+   * 'mailto' (opens the visitor's mail app), or the outside service's host
+   * ('formspree.io', 'Netlify Forms'), which already works.
+   */
+  sendsTo: string
+}
+
+/** An element right-clicked in the page editor, found again in the file. */
+export interface PageSpot {
+  /** Its number in the editor's copy. */
+  n: number
+  locator: ElementLocator
+  tag: string
+  hint: string
+  /** No text and no image inside: a placeholder waiting for content. */
+  empty: boolean
+  /** Not a void element (img, input…): something can go inside it. */
+  canHoldInside: boolean
+  /** The page's plain form it's in (pageForms index), if any. */
+  formIndex: number | null
+  /** That <form> itself, for "Make this form work". */
+  formLocator: ElementLocator | null
+  /** Inside a CraftForms embed or a video player: their settings live elsewhere. */
+  inEmbed: boolean
+  inVideo: boolean
+  /** Where a new form or video goes by default. */
+  suggested: FormPosition
+}
+
+/** What "Make this a working form" needs from the user before it can finish. */
+export type MakeFormResult =
+  | {
+      done: true
+      formId: string
+      title: string
+      created: boolean
+      /** Opens the form in the CraftForms editor, when the server gave one. */
+      editUrl: string
+      historyId: string
+      domain: string
+      /** Fields CraftForms didn't build (file uploads), to add in its editor. */
+      skipped: string[]
+      /** The account's forms in CraftForms (ready-made forms, emails…), through its sign-in. */
+      workspaceUrl: string
+    }
+  /** A new CraftForms account has no forms site until it's set up in the dashboard. */
+  | { done: false; need: 'site'; dashboardUrl: string }
+  /** The free forms site waits for the account's email to be confirmed. */
+  | { done: false; need: 'verify'; email: string }
+  /** No website address for this project yet: ask for one. */
+  | { done: false; need: 'domain' }
+  /** The server can't create forms (older server) or the form limit is reached: pick one. */
+  | { done: false; need: 'pick'; reason: 'unsupported' | 'form_limit'; upgradeUrl: string }
+  /** No free website left for this site's address. */
+  | { done: false; need: 'upgrade'; reason: 'website_limit'; upgradeUrl: string }
+
+/** Cloudflare (the id predates Workers), or any web host reached over FTP / SFTP. */
+export type DeployConnectionType = 'cloudflare-pages' | 'ftp' | 'sftp' | 'neocities' | 'statichost'
+
+/** FTP / SFTP: a server with an address, a login and folders (also usable for sync). */
 export const isServerConnection = (type: DeployConnectionType): boolean =>
   type === 'ftp' || type === 'sftp'
+
+/** A static host reached through its own API with an API key (no address or login). */
+export const isApiHost = (type: DeployConnectionType): boolean =>
+  type === 'neocities' || type === 'statichost'
+
+/** Anything that publishes like a web host (deploy target "server"): FTP, SFTP or an API host. */
+export const isHostConnection = (type: DeployConnectionType): boolean =>
+  isServerConnection(type) || isApiHost(type)
 
 /**
  * A place sites deploy to: a Cloudflare account, or a server. The secret (API token,
@@ -186,7 +300,7 @@ export interface DeployConnection {
   name: string
   /** Cloudflare only. */
   accountId: string
-  /** FTP / SFTP: where and as whom. */
+  /** FTP / SFTP: where and as whom. An API host: its API's host, and the site's name. */
   host?: string
   port?: number
   username?: string
@@ -282,7 +396,19 @@ export interface SiteSettings {
     remoteDir: string
     /** Glob patterns (`*`, `**`) of files never uploaded. No slash = match the file name. */
     exclude: string[]
+    /**
+     * Target "workers": hostnames attached to the Worker as custom domains on every publish
+     * (`example.com`, `www.example.com`). Empty: only name.<account>.workers.dev.
+     */
+    domains?: string[]
   }
+  /** The business behind the site, shown on pages where marked and in structured data. */
+  details?: SiteDetails
+  /**
+   * Glob patterns of HTML files that aren't pages (browser games, apps, embeds): published
+   * as files, left out of pages, languages, SEO, sitemap, search and shared parts.
+   */
+  notPages?: string[]
   images: { maxWidth: number; quality: number; pngToJpeg: boolean; dir: string }
   /**
    * Speed work done on the published copy only; the folder's files stay as written.
@@ -295,6 +421,8 @@ export interface SiteSettings {
     cache: boolean
     /** Stylesheets go into each page while their gzipped size fits this many KB; 0 = off. */
     inlineCssKb: number
+    /** Images in smaller widths and as AVIF/WebP, offered with srcset and <picture>. */
+    responsive?: boolean
   }
   /** CraftForms (optional): where this project's forms come from, and for which website. */
   forms: {
@@ -336,6 +464,80 @@ export interface SiteSettings {
     /** Shown on the post list while there are no posts. */
     emptyText: string
   }
+}
+
+/** One line of opening hours: days (0 = Monday … 6 = Sunday) open from `opens` to `closes`. */
+export interface OpeningHours {
+  days: number[]
+  /** "09:00" */
+  opens: string
+  closes: string
+}
+
+/**
+ * The business behind the site (Project settings → Site details), stored in site.json. Pages
+ * show these values where they're marked (`data-craftpages-detail="phone"`), and they're
+ * updated there whenever they change here; the home page's structured data comes from them.
+ */
+export interface SiteDetails {
+  name: string
+  phone: string
+  email: string
+  street: string
+  postalCode: string
+  city: string
+  region: string
+  country: string
+  hours: OpeningHours[]
+  /** The hours as the pages write them ("Lun–Ven 9–18"); empty: written from `hours`. */
+  hoursText: string
+  /** Profile addresses: Instagram, Facebook, LinkedIn… */
+  socials: string[]
+  /** schema.org type for the home page's structured data (LocalBusiness, Restaurant…); '' = none. */
+  schemaType: string
+  priceRange: string
+}
+
+/** The details that can be marked on pages. A social link is marked "social". */
+export type DetailKey =
+  | 'name'
+  | 'phone'
+  | 'email'
+  | 'street'
+  | 'postalCode'
+  | 'city'
+  | 'region'
+  | 'country'
+  | 'hours'
+  | 'social'
+
+/** Where a detail shows on the site. */
+export interface DetailPlace {
+  key: DetailKey
+  page: string
+  /** The element's text, shortened. */
+  text: string
+  /** Already marked (kept up to date); else found by its value, to be marked. */
+  marked: boolean
+}
+
+export interface DetailsState {
+  details: SiteDetails
+  /** Values found in the site (tel: and mailto: links, social links, og:site_name, <address>). */
+  detected: Partial<SiteDetails>
+  /** Marked places and places that show the saved values but aren't marked yet. */
+  places: DetailPlace[]
+  /** The structured data on the home page written from these details, as it is there. */
+  structuredData: string | null
+}
+
+export interface DetailsSave {
+  details: SiteDetails
+  /** Pages rewritten with the new values (and the home page's structured data). */
+  pages: string[]
+  /** Pages with unsaved edits, left as they are until saved. */
+  skipped: string[]
+  historyId: string | null
 }
 
 export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] }
@@ -520,6 +722,8 @@ export interface SearchChange {
   /** Pages left alone, with the reason. */
   skipped: { path: string; reason: string }[]
   historyId: string | null
+  /** Language switcher: pages where it's written hidden (no version in another language). */
+  hidden?: string[]
 }
 
 export interface OptimizeItem {
@@ -904,6 +1108,8 @@ export interface SiteLanguage {
   label?: string
   /** The switcher's flag for it (an id of the built-in flags); empty: the language's usual one. */
   flag?: string
+  /** og:locale for its pages ("en_GB"); empty: the one its pages have, else the usual one. */
+  locale?: string
 }
 
 /** How the site's language switchers look (kept on each one, in its own markup). */
@@ -920,6 +1126,13 @@ export interface SwitcherLook {
   size: number
   /** Space between the languages, in px. */
   gap: number
+  /**
+   * Look like the menu it sits in: the visible links keep the site's menu styles (and the
+   * class of the menu's links), instead of being reset to plain text.
+   */
+  match?: boolean
+  /** With `match`: the class the menu's own links have, copied onto the switcher's. */
+  linkClass?: string
 }
 
 /**
@@ -972,7 +1185,17 @@ export type TranslationStatus = 'source' | 'needs' | 'outdated' | 'translated'
 /** One row of the translations grid: a page and its versions, by language code. */
 export interface TranslationRow {
   title: string
-  pages: Record<string, { path: string; status: TranslationStatus }>
+  pages: Record<
+    string,
+    {
+      path: string
+      status: TranslationStatus
+      /** Its language switcher is written hidden: no other language has a version of it. */
+      hiddenSwitcher?: boolean
+    }
+  >
+  /** The page looks like a browser game or app: no "Create" offered for it. */
+  looksLikeApp?: boolean
 }
 
 /** The open page's place among its translations (for the editor). */
@@ -1004,6 +1227,8 @@ export interface LanguagesCopy {
   /** Pages that already had a version in that language. */
   skipped: string[]
   historyId: string | null
+  /** Pages whose language switcher is still hidden afterwards (no version in another language). */
+  hidden?: string[]
 }
 
 export interface LanguagesUpdate {
@@ -1312,6 +1537,32 @@ export interface DeployResult {
   url: string
   uploaded: number
   total: number
+  /** Files the host refused (a free Neocities site's file types), not uploaded. */
+  skipped?: string[]
+  /** Workers: how each custom domain went. */
+  domains?: DomainStatus[]
+}
+
+/** A DNS record standing in the way of a custom domain. */
+export interface DomainRecord {
+  id: string
+  type: string
+  content: string
+  proxied: boolean
+}
+
+/**
+ * A custom domain after a publish. attached: it serves the site. warning: attached, but the
+ * address doesn't answer properly (yet). conflict: its own DNS records are in the way
+ * (`records`, replaced only on the owner's say). error: it couldn't be attached.
+ */
+export interface DomainStatus {
+  hostname: string
+  state: 'attached' | 'warning' | 'conflict' | 'error'
+  message: string
+  /** What https://hostname/ answered; null: no answer. */
+  status?: number | null
+  records?: DomainRecord[]
 }
 
 export interface DeployStatus {
@@ -1623,7 +1874,13 @@ export interface Api {
   sourceChanges: (path: string) => Promise<TextChange[] | null>
   switcherState: () => Promise<SwitcherState>
   /** The switcher as it would look on this page (flags inline), for the live preview. */
-  switcherPreview: (path: string, look: SwitcherLook, languages?: SiteLanguage[]) => Promise<string>
+  /** `at`: the spot it would go, for the menu's link class and the element it's written as. */
+  switcherPreview: (
+    path: string,
+    look: SwitcherLook,
+    languages?: SiteLanguage[],
+    at?: { locator: ElementLocator; position: IconPosition }
+  ) => Promise<string>
   placeSwitcher: (
     path: string,
     locator: ElementLocator,
@@ -1641,8 +1898,25 @@ export interface Api {
   getUnpublished: () => Promise<Record<string, string>>
   /** Keeps a page off the site (or puts it back) with its own exclude pattern. */
   setPublished: (path: string, published: boolean) => Promise<void>
+  /** Deletes a custom domain's own DNS records (after the owner confirmed) and attaches it. */
+  replaceDomainRecords: (hostname: string) => Promise<DomainStatus>
+  /** Fetches a custom domain again and says what it answers. */
+  checkDomain: (hostname: string) => Promise<DomainStatus>
+  /**
+   * Marks an HTML file as not a page (a game, an app: published as a file only), or makes it
+   * a page again. Returns the workspace rescanned.
+   */
+  setNotPage: (path: string, notPage: boolean) => Promise<Workspace>
   saveRobots: (text: string) => Promise<void>
   getSiteIdentity: () => Promise<SiteIdentity>
+  /** Site details, what the site already shows, and where it shows them. */
+  getSiteDetails: () => Promise<DetailsState>
+  /** Marks where the site shows these details (by their current values), so they stay up to date. */
+  markSiteDetails: (keys: DetailKey[]) => Promise<DetailsSave>
+  /** Saves the details and rewrites every marked place (and the structured data) that changed. */
+  saveSiteDetails: (details: SiteDetails) => Promise<DetailsSave>
+  /** Takes the marks off one detail's places (the text stays). */
+  unmarkSiteDetail: (key: DetailKey) => Promise<DetailsSave>
   /** Adds the structured data to index.html; returns it with the tag that was added. */
   addSiteIdentity: (identity: {
     name: string
@@ -1697,6 +1971,26 @@ export interface Api {
   importImageData: (name: string, data: Uint8Array) => Promise<ProcessedImage>
   /** A gist's files, for the Gist block. */
   fetchGist: (url: string) => Promise<Gist>
+  /** A YouTube/Vimeo link's title, with its poster saved in the site (Video block, Add video). */
+  fetchVideo: (url: string, ratio?: VideoRatio) => Promise<VideoInfo>
+  /** The site's players and old YouTube/Vimeo iframes (Tracking & consent screen). */
+  videoState: () => Promise<VideoSiteState>
+  /** Every YouTube/Vimeo iframe becomes a light player. */
+  convertVideoIframes: () => Promise<VideoChange>
+  /** Ask before playing when the site has no consent banner. */
+  setVideoAsk: (ask: boolean) => Promise<VideoChange>
+  /** The players on one page (page editor's Video panel). */
+  pageVideos: (path: string) => Promise<PageVideo[]>
+  updatePageVideo: (path: string, index: number, edit: VideoEdit) => Promise<VideoChange>
+  removePageVideo: (path: string, index: number) => Promise<VideoChange>
+  /** Puts a light video player at a picked spot on a page (and its script, once). */
+  insertVideo: (
+    path: string,
+    locator: ElementLocator,
+    position: FormPosition,
+    info: VideoInfo,
+    caption: string
+  ) => Promise<{ path: string; historyId: string }>
 
   // CraftForms accounts
   listFormsAccounts: () => Promise<FormsAccountView[]>
@@ -1714,6 +2008,24 @@ export interface Api {
   }) => Promise<FormsProject>
   formsList: (domain?: string) => Promise<FormsList>
   ensureFormEmbed: (formId: string, domain: string) => Promise<FormsEnsured>
+  /** The page's plain <form>s ("Make this a working form"). */
+  pageForms: (path: string) => Promise<PageForm[]>
+  /** The element right-clicked in the page editor (its number in the editor's copy). */
+  pageSpot: (path: string, n: number, tag: string) => Promise<PageSpot>
+  /**
+   * One click: connect if needed, build a form in CraftForms (from the page's own form, or a
+   * starter) or use `choice.formId`, and put it at the target.
+   */
+  placeCraftForm: (
+    path: string,
+    target: { form: number } | { locator: ElementLocator; position: FormPosition },
+    choice?: {
+      title?: string
+      formId?: string
+      domain?: string
+      starter?: 'contact' | 'newsletter'
+    }
+  ) => Promise<MakeFormResult>
   releaseFormEmbed: (
     formId: string,
     domain: string
