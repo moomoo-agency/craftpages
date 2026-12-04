@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.0 (unreleased)
+## 1.6.0 (2026-12-04)
 
 - **Right-click in the page editor.** Right-click any part of a page for what can go
   there: **Add a form here…**, **Add a video here…**, **Make this form work…** on a page's
