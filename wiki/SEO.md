@@ -65,3 +65,6 @@ stay as they are. Redirects work once the site is published.
 
 A block of structured data in the home page's `<head>` that tells search engines the site's
 name and logo. If it's missing, **Add to the home page** writes it.
+
+For a business, [[Site details]] can also write the address, phone, opening hours and social
+profiles there (LocalBusiness, Restaurant, Store…).

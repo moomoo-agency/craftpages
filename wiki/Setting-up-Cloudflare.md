@@ -75,15 +75,26 @@ The site is live at `https://acme-site.my-studio.workers.dev` within a few secon
 
 ## 6. Use your own domain
 
-Your domain has to use Cloudflare's DNS (Cloudflare → **Add a domain**, then change the
-nameservers at your registrar as shown).
+Your domain has to use Cloudflare's DNS, in the same Cloudflare account (Cloudflare → **Add a
+domain**, then change the nameservers at your registrar as shown).
 
-1. **Workers & Pages** → your Worker → **Settings → Domains & Routes → Add → Custom
-   domain**.
-2. Enter `www.example.com` (and/or `example.com`) and confirm. Cloudflare creates the DNS
-   record and the certificate.
-3. To send `example.com` to `www.example.com` (or the other way round), add a **Redirect
-   Rule** in the domain's **Rules** section.
+**From CraftPages:**
+
+1. Give the API token access to the domain: edit it (step 3) and add three rows,
+   **Zone** · **Zone** · **Read**, **Zone** · **DNS** · **Edit** and **Zone** · **Workers
+   Routes** · **Edit**, with **Zone Resources** including the domain (or all zones).
+2. **Project settings → Publishing → Custom domains**: one per line, e.g. `example.com` and
+   `www.example.com`.
+3. Publish. The domains are attached to the Worker on every publish, and Cloudflare makes the
+   certificate. If a domain still has DNS records pointing at a former host, the Publish
+   screen lists them and replaces them only when you confirm. After publishing, each domain
+   is fetched, and an error such as 525 is reported instead of a plain "Deployed".
+
+**Or in Cloudflare's dashboard:** **Workers & Pages** → your Worker → **Settings → Domains &
+Routes → Add → Custom domain**, enter the domain and confirm.
+
+To send `example.com` to `www.example.com` (or the other way round), add a **Redirect Rule**
+in the domain's **Rules** section.
 
 ## Already published with wrangler?
 

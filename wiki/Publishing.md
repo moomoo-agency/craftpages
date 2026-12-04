@@ -1,9 +1,9 @@
 # Publishing
 
-CraftPages publishes to **Cloudflare** (free static hosting, see [[Setting up Cloudflare]])
-or to **any web host over FTP, FTPS or SFTP** (see [[Publishing to a web host]]). Once that's
-set up, click **Publish site** at the bottom of the sidebar, then **Publish to the live
-site**.
+CraftPages publishes to **Cloudflare** (free static hosting, see [[Setting up Cloudflare]]),
+to **any web host over FTP, FTPS or SFTP**, or to **Neocities** and **statichost.eu** (see
+[[Publishing to a web host]]). Once that's set up, click **Publish site** at the bottom of the
+sidebar, then **Publish to the live site**.
 
 - **Only changed files are uploaded.** The Publish screen lists the pages that change with
   the next publish, then the other files (styles, scripts, images) by path. It follows your
@@ -27,10 +27,18 @@ Everything is off until you switch it on.
   as it is.
 - **Let browsers keep styles, fonts and images for a year**: they're also published under an
   address that changes whenever the file does (`/_v/…`), and your pages point there, so visitors
-  never see an old copy. The originals stay where they were. Scripts keep their address. On a
-  web host, the year of caching needs Apache's `mod_headers`.
+  never see an old copy. The originals stay where they were. Scripts keep their name and
+  address, with `?v=…` added that changes whenever the script does, so a changed script
+  reaches returning visitors together with the page that needs it. On a web host, the year of
+  caching needs Apache's `mod_headers`.
 - **Put stylesheets into the pages**: a page then shows without waiting for its stylesheets.
   Best for small ones, since every page carries them. The size is measured gzipped, per page.
+- **Responsive images**: each JPEG, PNG or WebP on your pages also goes up in smaller widths
+  (480 to 2400 px) and as AVIF and WebP, and the page offers them with `srcset` and a
+  `<picture>`. A phone then downloads an image the size of its screen, in the smallest format
+  it reads. Images keep the size they're shown at. The first publish takes longer while the
+  copies are made; after that only new or changed images are. If your CSS picks images by
+  their parent (`.card > img`), the images get smaller sizes only, so those rules still match.
 - **Fonts from other websites**: if the site loads fonts from Google Fonts or Bunny Fonts,
   **Self-host** copies them into `assets/fonts/` and links them from your site instead. They
   look the same, and the first visit saves two connections. You can undo it.
@@ -38,8 +46,8 @@ Everything is off until you switch it on.
 Changing a speed setting counts as a change: the Publish screen says the next publish sends
 new optimized copies.
 
-A good start for most sites: minify and long caching on, stylesheets into the pages up to
-30 KB. If the site uses Google Fonts, self-host them first. Check the result with
+A good start for most sites: minify, long caching and responsive images on, stylesheets into
+the pages up to 30 KB. If the site uses Google Fonts, self-host them first. Check the result with
 [PageSpeed Insights](https://pagespeed.web.dev/) after publishing.
 
 ## Publish history

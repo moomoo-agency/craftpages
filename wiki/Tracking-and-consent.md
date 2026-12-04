@@ -85,6 +85,18 @@ banner.
 Pages added after consent was turned on show as missing the banner, with **Add it**; it's
 also added before each publish.
 
+## Videos
+
+The **Videos** section lists the YouTube and Vimeo videos on your site. Light players (see
+[[Videos]]) load nothing from those sites until a visitor presses play.
+
+- **Switch to light player** turns the site's YouTube and Vimeo `<iframe>` embeds, which load
+  the full player (about 1 MB, with cookies) on every visit, into light players.
+- **Ask before playing a video**: with the cookie banner on, a video asks until the visitor
+  allows embedded content. With the banner off, this decides whether the first click asks
+  (**Play video**, **Always allow videos**, **Watch on YouTube**) or plays right away.
+  Marking YouTube as necessary lets it play on the first click.
+
 ## What's in your files
 
 Everything stays in your pages: the tags, the marks, and one script,

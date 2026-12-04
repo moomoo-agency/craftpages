@@ -87,6 +87,11 @@ Release workflow passes these repository secrets to the macOS build only:
 A local `npm run build:mac` without them still works, unsigned (electron-builder skips
 signing and notarization when there is no certificate).
 
+If the macOS build fails with `HTTP status code: 403. A required agreement is missing or has
+expired`, Apple has new terms waiting: the account holder accepts them at
+developer.apple.com (or App Store Connect → Agreements), then **Re-run failed jobs** on the
+Release run. Nothing in the code needs changing.
+
 Windows builds are unsigned, so SmartScreen warns on first launch. To sign them, use a
 code-signing certificate (`WIN_CSC_LINK` / `WIN_CSC_KEY_PASSWORD`) or Azure Trusted Signing;
 see the [electron-builder docs](https://www.electron.build/code-signing).

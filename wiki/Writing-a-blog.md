@@ -29,6 +29,9 @@ images, galleries, tables, embeds and text columns. Pasting from Google Docs kee
 formatting and drops the clutter. Images go through the same pipeline as everywhere else (resized,
 location data removed).
 
+The **Video** block adds a YouTube or Vimeo video as a light player (see [[Videos]]). A
+YouTube or Vimeo link pasted on its own line becomes one.
+
 **Code** and **Gist** blocks show code with syntax highlighting: pick the language, a color
 theme, line numbers, lines to highlight and a copy button. Typing ` ``` ` or pasting formatted code
 starts a Code block. Paste a GitHub gist link and its file comes in as a Code block, linked

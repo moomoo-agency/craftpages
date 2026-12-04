@@ -15,6 +15,8 @@
 - [[SEO]]
 - [[Tracking and consent]]
 - [[Forms]]
+- [[Videos]]
+- [[Site details]]
 - [[Editing code]]
 - [[Working with others]]
 - [[Sync between computers]]

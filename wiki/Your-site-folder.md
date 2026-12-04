@@ -32,6 +32,13 @@ Everything in the folder, except:
   `Thumbs.db` and `*.bak*`). One pattern per line: `*` matches within a folder, `**` across
   folders.
 
+**Games and apps aren't pages.** HTML files that are browser games, apps or embeds are
+published, but they aren't pages to edit, translate or list. Mark one **Not a page** in
+Pages (files that look like one, mostly script or a canvas with hardly any text, are
+labelled), or list patterns in **Project settings → Publishing → Not pages**, e.g.
+`games/*/play/**`. They're left out of Pages, languages, the SEO check, the sitemap, search
+and shared parts.
+
 Other files next to your pages _are_ published: a `README.md`, `package.json`,
 `wrangler.jsonc` and so on. If your repository holds more than the site, open the subfolder
 that is the site itself (e.g. `site/`, `public/` or `dist/`), or add those files to
