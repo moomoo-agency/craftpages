@@ -201,6 +201,7 @@ const messages: Translation['blog'] = {
   removePrompt: 'Fai clic su qualsiasi altra cosa che non deve comparire nelle pagine generate.',
   removeHelp:
     'Per esempio un’etichetta o un banner. Le sezioni intere vengono rimosse; le parti più piccole vengono svuotate, così il layout intorno mantiene la sua forma. Con “Mantieni solo le parti indicate” attivo, le sezioni senza parti indicate sono già escluse.',
+  removeWhole: 'Toglilo del tutto (un riquadro nel testo, non una colonna del layout)',
   removeSkip: 'Nient’altro',
 
   container: 'Area elenco',

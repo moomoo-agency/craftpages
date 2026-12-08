@@ -29,6 +29,8 @@ interface Scope {
   /** Normalized addresses of the layout pages that are off the site. */
   addresses: Set<string>
   layouts: string[]
+  /** Addresses the post list had before it moved (/blog/ before /insights/). */
+  formers: string[]
   /** Pages to leave alone: the blog's own (rewritten on every publish) and the layouts. */
   skip: Set<string>
 }
@@ -46,8 +48,9 @@ async function scope(root: string, planned = false): Promise<Scope | null> {
       path !== 'index.html' &&
       (!isPublished(site, path) || (planned && !templates?.unpublished?.includes(path)))
   )
-  if (!layouts.length) return null
   const blogHome = listPath(site.blog.listPath)
+  const formerHomes = (site.blog.formerListPaths ?? []).filter((path) => path !== blogHome)
+  if (!layouts.length && !formerHomes.length) return null
   const generated = await generatedFiles(root)
   // Only once the blog's list page exists: before that, the layout page is the only blog there is.
   if (!planned && !generated.includes(fileOfPath(blogHome))) return null
@@ -55,8 +58,17 @@ async function scope(root: string, planned = false): Promise<Scope | null> {
   for (const path of layouts) {
     if (path.endsWith('.html')) addresses.add(normalize('/' + path.slice(0, -'.html'.length)))
   }
+  // Links to where the post list was before it moved.
+  for (const former of formerHomes) addresses.add(normalize(former))
   addresses.delete(blogHome)
-  return { site, blogHome, addresses, layouts, skip: new Set([...generated, ...layouts]) }
+  return {
+    site,
+    blogHome,
+    addresses,
+    layouts,
+    formers: formerHomes,
+    skip: new Set([...generated, ...layouts])
+  }
 }
 
 /** The new href for a link to a layout page, or null when it links elsewhere. */
@@ -122,7 +134,7 @@ export async function layoutLinks(root: string, planned = false): Promise<Layout
   const fixes = await scan(root, s)
   if (!fixes.length) return null
   return {
-    layouts: s.layouts,
+    layouts: [...s.layouts, ...s.formers],
     blogHome: s.blogHome,
     pages: fixes.map((fix) => ({
       path: fix.path,

@@ -161,6 +161,10 @@
   style.textContent = `
     [${ATTR}]:not(img) { cursor: text; }
     [${ATTR}]:hover { outline: 1px dashed rgba(54, 81, 232, .7); outline-offset: 2px; }
+    /* A collection's list: written from its entries; right-click to edit them. */
+    [data-craftpages-collection], [data-craftpages-value] { cursor: context-menu; }
+    [data-craftpages-value]:hover { outline: 1px dashed rgba(120, 72, 200, .75); outline-offset: 2px; }
+    [data-craftpages-collection]:hover { outline: 1px dashed rgba(120, 72, 200, .75); outline-offset: 4px; }
     [${ATTR}][contenteditable="true"] { outline: 2px solid #3651e8 !important; outline-offset: 2px;
       box-shadow: 0 0 0 4px #fff !important; }
     [${ATTR}]:focus { outline: none; }

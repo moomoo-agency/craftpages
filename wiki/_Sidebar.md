@@ -11,6 +11,7 @@
 **Guides**
 
 - [[Writing a blog]]
+- [[Collections]]
 - [[Sites in several languages]]
 - [[SEO]]
 - [[Tracking and consent]]

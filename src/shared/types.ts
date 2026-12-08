@@ -245,6 +245,14 @@ export interface PageSpot {
   inVideo: boolean
   /** Where a new form or video goes by default. */
   suggested: FormPosition
+  /** In a repeating list (cards, team…): its number of items, for "Make this list a collection". */
+  listItems: number | null
+  /** In a list a collection fills: edited in Collections. */
+  collection: { id: string; name: string } | null
+  /** A value from a collection is shown here. */
+  single: { id: string; name: string; field: string } | null
+  /** Text that can show a collection value (an element with text and no other markup). */
+  holdsValue: boolean
 }
 
 /** What "Make this a working form" needs from the user before it can finish. */
@@ -463,6 +471,8 @@ export interface SiteSettings {
     scheduleDeploy: boolean
     /** Shown on the post list while there are no posts. */
     emptyText: string
+    /** Addresses the post list had before (/blog/ before /insights/): redirected, links moved. */
+    formerListPaths?: string[]
   }
 }
 
@@ -804,6 +814,299 @@ export interface ComponentGroup {
   preview: string
 }
 
+// ---------- Collections ----------
+
+/**
+ * Collections (`.sitecms/collections/<id>.json`): sets of entries with fields, shown on
+ * pages by filling a card the page already has, and optionally one page per entry.
+ */
+export type CollectionFieldType =
+  | 'text'
+  | 'richtext'
+  | 'image'
+  | 'link'
+  | 'number'
+  | 'date'
+  /** Lines of a bulleted list (one item per line, inline markup allowed). */
+  | 'list'
+  /**
+   * A text in blocks, for an entry page's story: paragraphs split by a blank line, `## ` and
+   * `### ` headings, `- ` lists and `> ` quotes.
+   */
+  | 'longtext'
+
+export interface CollectionField {
+  key: string
+  label: string
+  type: CollectionFieldType
+  /**
+   * On a site with languages: whether the value is translated. Unset: text, rich text, long
+   * text, lists and images (their alt text) are; links, numbers and dates are the same in
+   * every language.
+   */
+  translate?: boolean
+}
+
+export interface ImageValue {
+  src: string
+  alt: string
+}
+
+/**
+ * Text, rich text (inline HTML), link (href), number, date (YYYY-MM-DD) and list (one item
+ * per line) are strings.
+ */
+export type FieldValue = string | ImageValue
+
+export type EntryStatus = 'published' | 'draft'
+
+export interface CollectionEntry {
+  id: string
+  /** Its page's address part, when the collection has entry pages. */
+  slug: string
+  status: EntryStatus
+  values: Record<string, FieldValue>
+  modified: string
+  /** On a site with languages: the entry in the other languages, by language code. */
+  translations?: Record<string, EntryTranslation>
+}
+
+/**
+ * An entry in another language. Fields left out (or empty) show the collection's own value,
+ * so a list in Italian shows every entry while its translations come in.
+ */
+export interface EntryTranslation {
+  /** Translated fields only. An image with an empty src keeps the entry's image (alt only). */
+  values: Record<string, FieldValue>
+  /** Its page's address part in this language; empty: the entry's own slug. */
+  slug?: string
+  /**
+   * The collection's value each field was translated from, by field key: when that value
+   * changes, the translation is out of date.
+   */
+  from: Record<string, string>
+  modified: string
+}
+
+/** Where an entry's translation into one language stands. */
+export interface TranslationState {
+  state: 'missing' | 'partial' | 'outdated' | 'done'
+  /** Fields with a value but no translation. */
+  missing: string[]
+  /** Fields whose original changed since they were translated. */
+  changed: string[]
+}
+
+/** Where a collection shows as a list: a repeating area of a page, refilled from the entries. */
+export interface CollectionList {
+  id: string
+  page: string
+  /** The element holding the cards (also marked `data-craftpages-collection` in the page). */
+  container: ElementLocator
+  /** One card as first found on the page: the design every entry is filled into. */
+  card: string
+  /** Whitespace between two cards in the page. */
+  gap: string
+  /** Where each field goes inside the card (element-child path), by field key. */
+  bindings: Record<string, number[]>
+  /** Null: the entries' own order. */
+  sort?: { field: string; dir: 'asc' | 'desc' } | null
+  /** Show at most this many (the home page's "top 3"). */
+  limit?: number | null
+  /** Only entries whose field has this value (a category page). */
+  filter?: { field: string; value: string } | null
+  /**
+   * Parts of the card written from the entry's place rather than a field: an id or an
+   * anchor link with its slug (`{slug}`), a number counting the cards (`{n}`).
+   */
+  slots?: CardSlot[]
+  /**
+   * The card's own text ("Read more", alt text of a decorative image) in other languages:
+   * language code → text by key (see CollectionLanguages). Set once the list was first
+   * written on that language's page (with the text found there), so its presence also means
+   * "already read from the page".
+   */
+  wording?: Record<string, Record<string, string>>
+}
+
+export interface CardSlot {
+  path: number[]
+  /** The attribute written, or null for the element's text. */
+  attr: string | null
+  /** With {slug} and/or {n}. */
+  template: string
+  /** {n} written with this many digits (01, 02…). */
+  pad?: number
+}
+
+/** What a collection's entries are, for search engines (schema.org), and which field is which. */
+export interface CollectionSchema {
+  type: SchemaKind
+  /** schema.org property → field key. */
+  props: Record<string, string>
+}
+
+export type SchemaKind =
+  'Person' | 'Service' | 'Product' | 'CreativeWork' | 'Article' | 'Event' | 'Review' | 'Question'
+
+/** One value of one entry shown in one place ("from €48,000" in a hero). */
+export interface SingleBinding {
+  id: string
+  page: string
+  /** The element, also marked `data-craftpages-value="<collection>/<id>"`. */
+  locator: ElementLocator
+  entryId: string
+  field: string
+}
+
+/** Entries read from a file in the site folder instead of being entered in the app. */
+export interface CollectionSource {
+  /** Site-relative path of a .csv or .json file. */
+  path: string
+  /** When the entries were last read from it. */
+  read?: string
+}
+
+/** One page per published entry, made from a page of the site used as the design. */
+export interface EntryPages {
+  template: string
+  /** Address with {slug}, e.g. /team/{slug}/ */
+  pattern: string
+  /** Where each field goes in the template page, by field key. */
+  bindings: Record<string, ElementLocator>
+  /** A link field whose links in the lists open the entry's page instead. */
+  cardLink?: string | null
+  /**
+   * Address patterns in other languages, by language code; unset: the pattern inside the
+   * language's folder (/it/work/{slug}/).
+   */
+  patterns?: Record<string, string>
+}
+
+export interface Collection {
+  id: string
+  name: string
+  /** The field that names an entry: its page title and slug. */
+  titleField: string
+  fields: CollectionField[]
+  entries: CollectionEntry[]
+  lists: CollectionList[]
+  entryPages: EntryPages | null
+  /** schema.org description of the entries (lists and entry pages); null: none. */
+  schema?: CollectionSchema | null
+  source?: CollectionSource | null
+  singles?: SingleBinding[]
+  created: string
+}
+
+/** A collection in the overview. */
+export interface CollectionSummary {
+  id: string
+  name: string
+  entries: number
+  published: number
+  pages: string[]
+  entryPages: boolean
+  source: string | null
+}
+
+/** What "Make this list a collection" found in a list, before anything is written. */
+export interface ListInspection {
+  name: string
+  fields: (CollectionField & { sample: string })[]
+  entries: number
+  /** A collection with this name exists already. */
+  taken: string[]
+}
+
+/** "Show a collection here": how this list's parts match a collection's fields. */
+export interface ListMatch {
+  collection: string
+  /** This list's parts: `target` is a field key of the collection, 'new' or '' (left as designed). */
+  parts: (CollectionField & { sample: string; target: string })[]
+  items: number
+  /** Items matched to an entry by their title (the rest by order). */
+  matched: number
+  /** Published entries the collection has. */
+  published: number
+}
+
+/** A collection's file source: what reading it found. */
+export interface SourceRead {
+  entries: number
+  /** Columns that match no field. */
+  ignored: string[]
+  /** Fields that no column fills. */
+  missing: string[]
+}
+
+/** A change to a collection from the app or the AI; what's left out stays as it is. */
+export interface CollectionUpdate {
+  name?: string
+  titleField?: string
+  /** Labels, and types among compatible ones (text ↔ rich text, number, date). */
+  fields?: { key: string; label: string; type: CollectionFieldType; translate?: boolean }[]
+  /** New fields, empty in every entry: shown where they're placed (often only entry pages). */
+  addFields?: { label: string; type: CollectionFieldType }[]
+  /** Every entry, in order: one without an id is new, a missing one is deleted. */
+  entries?: (Omit<CollectionEntry, 'modified' | 'id'> & { id?: string })[]
+  /**
+   * The entries as the app showed them (id → modified). With it, a save is refused when the
+   * entries changed in the meantime (an assistant, a file refresh), instead of undoing that.
+   */
+  basis?: Record<string, string>
+  lists?: Pick<CollectionList, 'id' | 'sort' | 'limit' | 'filter'>[]
+  /** Lists to take off their pages (the cards they show stay). */
+  removeLists?: string[]
+  entryPages?: EntryPages | null
+  schema?: CollectionSchema | null
+  /** A file to read entries from; null: entries are entered in the app again. */
+  source?: { path: string } | null
+  removeSingles?: string[]
+  /** Translations into one language; entries left out stay as they are. */
+  translations?: CollectionTranslationUpdate
+  /** The card's own text in one language, per list (replaces what was set). */
+  wording?: { list: string; language: string; texts: Record<string, string> }[]
+}
+
+export interface CollectionTranslationUpdate {
+  language: string
+  /** Translated values by field key (empty: show the original), and the slug in this language. */
+  entries?: { id: string; values: Record<string, FieldValue>; slug?: string }[]
+  /** Entries whose translation is right as it is, although their original changed. */
+  upToDate?: string[]
+  /** As in CollectionUpdate: the entries as shown (id → modified). */
+  basis?: Record<string, string>
+}
+
+/** A collection on a site with languages: what the app shows for translating it. */
+export interface CollectionLanguages {
+  /** The language of the collection's own values (the one its first list is in). */
+  base: string
+  /** The site's languages, in order (empty on a site in one language). */
+  languages: SiteLanguage[]
+  lists: {
+    id: string
+    page: string
+    /** The card's own text, by key, as the collection's language has it. */
+    texts: { key: string; text: string }[]
+    /** The list's page in each language that has one. */
+    pages: Record<string, string>
+  }[]
+  /** Entry pages: the design each language's pages are made from; own: a copy in its folder. */
+  designs: Record<string, { path: string; own: boolean }>
+  /** Entry page address per language (with {slug}). */
+  patterns: Record<string, string>
+}
+
+export interface CollectionGenerate {
+  written: string[]
+  removed: string[]
+  /** Pages left alone because of unsaved edits (they update after saving). */
+  kept: string[]
+  historyId: string | null
+}
+
 // ---------- Blog ----------
 
 /**
@@ -817,6 +1120,11 @@ export interface ElementLocator {
   classes: string[]
   /** Human label, e.g. `section.cf-band "Privacy Policy…"`. */
   hint: string
+  /**
+   * A part left out of generated pages that is taken out completely, instead of emptied so
+   * a grid around it keeps its shape (an info box inside the article's own flow).
+   */
+  whole?: boolean
 }
 
 /** Where a post goes inside the post layout page. */
@@ -2012,6 +2320,56 @@ export interface Api {
   pageForms: (path: string) => Promise<PageForm[]>
   /** The element right-clicked in the page editor (its number in the editor's copy). */
   pageSpot: (path: string, n: number, tag: string) => Promise<PageSpot>
+
+  listCollections: () => Promise<CollectionSummary[]>
+  getCollection: (id: string) => Promise<Collection>
+  /** What "Make this list a collection" would make of the list around element `n`. */
+  inspectList: (path: string, n: number) => Promise<ListInspection>
+  makeCollection: (
+    path: string,
+    n: number,
+    name: string,
+    labels: Record<string, string>
+  ) => Promise<Collection>
+  updateCollection: (
+    id: string,
+    update: CollectionUpdate
+  ) => Promise<{ collection: Collection; generated: CollectionGenerate }>
+  deleteCollection: (id: string) => Promise<CollectionGenerate>
+  /** How the list around element `n` would show collection `id`. */
+  matchList: (path: string, n: number, id: string) => Promise<ListMatch>
+  /** Shows collection `id` in the list around element `n`; `targets`: part key → field key, 'new' or ''. */
+  addList: (
+    path: string,
+    n: number,
+    id: string,
+    targets: Record<string, string>,
+    labels: Record<string, string>
+  ) => Promise<Collection>
+  /** Shows one value of one entry in element `n` of a page. */
+  addSingle: (
+    path: string,
+    n: number,
+    id: string,
+    entryId: string,
+    field: string
+  ) => Promise<Collection>
+  /** Reads the collection's file again and writes the site. */
+  refreshCollection: (id: string) => Promise<{
+    collection: Collection
+    read: SourceRead
+    generated: CollectionGenerate
+  }>
+  /** The site's .csv and .json files. */
+  dataFiles: () => Promise<string[]>
+  /** Pages collections wrote (entry pages), by every collection. */
+  entryPageFiles: () => Promise<string[]>
+  /** Writes the entries to a file in the site folder and reads them from there from now on. */
+  exportCollection: (id: string, path: string) => Promise<Collection>
+  /** On a site with languages: the collection's lists, card text and entry page designs per language. */
+  collectionLanguages: (id: string) => Promise<CollectionLanguages>
+  /** A copy of the entry page design in a language's folder, to translate its own text. */
+  copyEntryDesign: (id: string, language: string) => Promise<string>
   /**
    * One click: connect if needed, build a form in CraftForms (from the page's own form, or a
    * starter) or use `choice.formId`, and put it at the target.

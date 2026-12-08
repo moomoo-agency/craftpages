@@ -5,6 +5,7 @@ import type { ViewId } from '../components/Sidebar'
 export const VIEW_TITLES: Record<ViewId, Key> = {
   pages: 'app.viewPages',
   blog: 'app.viewBlog',
+  collections: 'app.viewCollections',
   components: 'app.viewComponents',
   media: 'app.viewMedia',
   seo: 'app.viewSeo',

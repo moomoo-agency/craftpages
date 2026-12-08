@@ -71,6 +71,18 @@ const TEXT_KEYS: Exclude<DetailKey, 'social'>[] = [
   'hours'
 ]
 
+/**
+ * The business node the home page describes (Project settings → Site details), for other
+ * structured data to point at: a post's publisher, a service's provider. Null without a
+ * schema type, a name or the site's address.
+ */
+export function businessRef(site: SiteSettings): { '@id': string } | null {
+  const details = detailsOf(site)
+  return details.schemaType.trim() && details.name.trim() && site.baseUrl
+    ? { '@id': `${site.baseUrl.replace(/\/+$/, '')}/#business` }
+    : null
+}
+
 export const detailsOf = (site: SiteSettings): SiteDetails => ({
   ...EMPTY_DETAILS,
   ...site.details
@@ -265,6 +277,13 @@ function linesOf(element: Element): string[] {
   return text.split('\n')
 }
 
+/**
+ * Postal codes as addresses write them: 3011 AB (NL), SW1A 1AA (UK), K1A 0B1 (CA), 114 55 (SE),
+ * 10115, 90210-1234, NL-3011, 1010.
+ */
+const POSTAL_CODE =
+  /\d{4} ?[A-Z]{2}(?![A-Za-z])|[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}(?![A-Za-z])|[A-Z]\d[A-Z] ?\d[A-Z]\d|\d{3} \d{2}|\d{5}-\d{4}|[A-Z]{0,2}-?\d{4,6}[A-Z]{0,2}/
+
 /** Values the site already shows: what to fill the form with. */
 function detect(pages: Page[], site: SiteSettings): Partial<SiteDetails> {
   const found: Partial<SiteDetails> = {}
@@ -308,7 +327,7 @@ function detect(pages: Page[], site: SiteSettings): Partial<SiteDetails> {
           .filter((line) => line && !/@|tel|\+?\d[\d\s]{7,}/i.test(line))
         const joined = lines.join(', ')
         const match = joined.match(
-          /^(.+?),\s*([A-Z]{0,2}-?\d{4,6}[A-Z]{0,2})\s+([^,]+)(?:,\s*(.+))?$/
+          new RegExp(`^(.+?),\\s*(${POSTAL_CODE.source})\\s+([^,]+)(?:,\\s*(.+))?$`)
         )
         if (match) {
           found.street = match[1]

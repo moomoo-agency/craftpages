@@ -17,6 +17,7 @@ FTP / SFTP.
 ## More
 
 - [[Writing a blog]]: posts and post lists in your site's own design.
+- [[Collections]]: team members, services, prices: lists you fill in like a form, with optional entry pages.
 - [[Sites in several languages]]: a folder per language, translations, a language switcher.
 - [[SEO]]: site check, sitemap, site icon, 404 page, redirects.
 - [[Tracking and consent]]: analytics from an ID, and a cookie banner that holds tags until

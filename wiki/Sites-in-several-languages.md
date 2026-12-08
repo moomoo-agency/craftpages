@@ -105,6 +105,13 @@ in Pages (files that look like one are labelled), or list patterns such as `game
 in Project settings → Publishing → **Not pages**. It's still published, but languages, the
 switcher, the SEO check, the sitemap and search leave it alone.
 
+## Collections
+
+Services, team members, case studies and other [Collections](Collections) are translated
+entry by entry, in **Collections → the language switch**: each entry once, shown on every page
+in that language, with entry pages per language. See [Collections: In several
+languages](Collections#in-several-languages).
+
 ## Blog and search
 
 With languages set up, each language with posts gets its own blog in its folder (lists, tags,

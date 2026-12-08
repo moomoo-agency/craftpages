@@ -48,6 +48,7 @@ import {
   rootLanguage,
   siteForLanguage
 } from '../shared/languages'
+import { businessRef } from './site-details'
 import { fileOfPath, listPath, postPath, slugify } from '../shared/blog-urls'
 import type {
   GenerateResult,
@@ -369,7 +370,8 @@ function postPage(
       ...(data.tags?.length ? { keywords: data.tags.map((t) => t.name).join(', ') } : {}),
       ...(data.category ? { articleSection: data.category.name } : {}),
       ...(data.author ? { author: { '@type': 'Person', name: data.author } } : {}),
-      publisher: { '@type': 'Organization', name: site.siteName }
+      // The business from Site details (on the home page), else the site by name.
+      publisher: businessRef(site) ?? { '@type': 'Organization', name: site.siteName }
     },
     extraHead: [...sharedHead(site, post.content), ...metas],
     currentPath: listPath(site.blog.listPath),
@@ -570,27 +572,41 @@ ${locs.map((loc) => `  <url><loc>${escapeText(loc)}</loc></url>`).join('\n')}
   return xml
 }
 
-function readRedirects(text: string | null): Record<string, string> {
+/** A managed block of redirect rules in _redirects / .htaccess (the blog's, collections'). */
+export interface RedirectBlock {
+  start: string
+  end: string
+}
+const BLOG_BLOCK: RedirectBlock = { start: REDIRECTS_START, end: REDIRECTS_END }
+
+export function readRedirects(
+  text: string | null,
+  block: RedirectBlock = BLOG_BLOCK
+): Record<string, string> {
   const redirects: Record<string, string> = {}
   if (!text) return redirects
-  const start = text.indexOf(REDIRECTS_START)
-  const end = text.indexOf(REDIRECTS_END)
+  const start = text.indexOf(block.start)
+  const end = text.indexOf(block.end)
   if (start < 0 || end < start) return redirects
-  for (const line of text.slice(start + REDIRECTS_START.length, end).split('\n')) {
+  for (const line of text.slice(start + block.start.length, end).split('\n')) {
     const [from, to] = line.trim().split(/\s+/)
     if (from?.startsWith('/') && to) redirects[from] = to
   }
   return redirects
 }
 
-function writeRedirects(current: string | null, redirects: Record<string, string>): string | null {
+export function writeRedirects(
+  current: string | null,
+  redirects: Record<string, string>,
+  markers: RedirectBlock = BLOG_BLOCK
+): string | null {
   const lines = Object.entries(redirects).map(([from, to]) => `${from} ${to} 301`)
-  const block = lines.length ? `${REDIRECTS_START}\n${lines.join('\n')}\n${REDIRECTS_END}\n` : ''
+  const block = lines.length ? `${markers.start}\n${lines.join('\n')}\n${markers.end}\n` : ''
   const text = current ?? ''
-  const start = text.indexOf(REDIRECTS_START)
-  const end = text.indexOf(REDIRECTS_END)
+  const start = text.indexOf(markers.start)
+  const end = text.indexOf(markers.end)
   if (start >= 0 && end > start) {
-    const after = text.slice(end + REDIRECTS_END.length).replace(/^\n/, '')
+    const after = text.slice(end + markers.end.length).replace(/^\n/, '')
     return text.slice(0, start) + block + after
   }
   if (!block) return current
@@ -608,7 +624,8 @@ const escapeRegex = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g
  */
 export function writeHtaccess(
   current: string | null,
-  redirects: Record<string, string>
+  redirects: Record<string, string>,
+  markers: RedirectBlock = BLOG_BLOCK
 ): string | null {
   const lines = Object.entries(redirects).map(([from, to]) => {
     const pattern = from.endsWith('/')
@@ -617,14 +634,14 @@ export function writeHtaccess(
     return `  RedirectMatch 301 ^${pattern}$ ${to}`
   })
   const block = lines.length
-    ? `${REDIRECTS_START}\n<IfModule mod_alias.c>\n${lines.join('\n')}\n</IfModule>\n${REDIRECTS_END}\n`
+    ? `${markers.start}\n<IfModule mod_alias.c>\n${lines.join('\n')}\n</IfModule>\n${markers.end}\n`
     : ''
   const text = current ?? ''
-  const start = text.indexOf(REDIRECTS_START)
-  const end = text.indexOf(REDIRECTS_END)
+  const start = text.indexOf(markers.start)
+  const end = text.indexOf(markers.end)
   let next: string
   if (start >= 0 && end > start) {
-    const after = text.slice(end + REDIRECTS_END.length).replace(block ? /^\n/ : /^\n+/, '')
+    const after = text.slice(end + markers.end.length).replace(block ? /^\n/ : /^\n+/, '')
     next = text.slice(0, start) + block + after
   } else if (!block) {
     return null
@@ -635,26 +652,50 @@ export function writeHtaccess(
   return next === text ? null : next
 }
 
+/** The collections' entry pages: moved and removed entries (collections.ts). */
+export const COLLECTIONS_BLOCK: RedirectBlock = {
+  start: '# craftpages:collections start (managed by CraftPages, edits here are replaced)',
+  end: '# craftpages:collections end'
+}
+
 /**
- * Mirrors the blog's redirects from _redirects into .htaccess. Done for server deploys,
+ * Mirrors a block of redirects from _redirects into .htaccess. Done for server deploys,
  * and whenever .htaccess already has the block, so switching targets keeps both in step.
  */
-async function htaccessWrite(
+export async function htaccessWrite(
   root: string,
   site: SiteSettings,
-  redirects: Record<string, string>
+  redirects: Record<string, string>,
+  markers: RedirectBlock = BLOG_BLOCK,
+  current?: string | null
 ): Promise<FileWrite | null> {
-  const current = await readSite(root, '.htaccess')
-  if (site.deploy.target !== 'server' && !current?.includes(REDIRECTS_START)) return null
-  const content = writeHtaccess(current, redirects)
+  const text = current === undefined ? await readSite(root, '.htaccess') : current
+  if (site.deploy.target !== 'server' && !text?.includes(markers.start)) return null
+  const content = writeHtaccess(text, redirects, markers)
   return content === null ? null : { path: '.htaccess', content }
 }
 
 /** Before a server publish: .htaccess gets the redirects already in _redirects. */
 export async function syncHtaccess(root: string): Promise<void> {
-  const redirects = readRedirects(await readSite(root, '_redirects'))
-  const write = await htaccessWrite(root, await getSiteSettings(root), redirects)
-  if (write) await writeFiles(root, [write], 'Blog: redirects for the server')
+  const site = await getSiteSettings(root)
+  const redirectsText = await readSite(root, '_redirects')
+  let current = await readSite(root, '.htaccess')
+  let changed = false
+  for (const markers of [BLOG_BLOCK, COLLECTIONS_BLOCK]) {
+    const write = await htaccessWrite(
+      root,
+      site,
+      readRedirects(redirectsText, markers),
+      markers,
+      current
+    )
+    if (write) {
+      current = write.content as string
+      changed = true
+    }
+  }
+  if (changed && current !== null)
+    await writeFiles(root, [{ path: '.htaccess', content: current }], 'Redirects for the server')
 }
 
 /** Site pages the blog generator made (post, list and tag pages). */
@@ -810,10 +851,17 @@ export async function generateBlog(
   const deletions = new Set<string>()
   for (const path of [layouts.post, layouts.list]) {
     // Not /blog when the blog is /blog/: servers already add the slash, and a rule would loop.
-    for (const url of addressesOf(path).filter((url) => url + '/' !== blogHome)) {
-      if (retired.includes(path)) redirects[url] = blogHome
+    for (const url of addressesOf(path)) {
+      if (url + '/' === blogHome) delete redirects[url]
+      else if (retired.includes(path)) redirects[url] = blogHome
       else if (redirects[url] === blogHome) delete redirects[url]
     }
+  }
+  // Where the post list was before (/blog/ before /insights/): its address and feed follow.
+  const formerHomes = (site.blog.formerListPaths ?? []).filter((path) => path !== blogHome)
+  for (const former of formerHomes) {
+    redirects[former] = blogHome
+    redirects[`${former}feed.xml`] = `${blogHome}feed.xml`
   }
 
   // Posts: live ones on the site, the rest as drafts.
@@ -978,6 +1026,11 @@ export async function generateBlog(
   }
   // Generated pages that are no longer produced (a tag nobody uses, page 3 of the list…).
   for (const path of owned) if (!outputs.has(path)) deletions.add(path)
+  // The feed at a former list address.
+  for (const former of formerHomes) {
+    const feed = `${former}feed.xml`.replace(/^\//, '')
+    if (!outputs.has(feed) && /<rss\b/.test((await readSite(root, feed)) ?? '')) deletions.add(feed)
+  }
   for (const path of outputs.keys()) deletions.delete(path)
 
   // A live URL must not redirect, and chains collapse to their end.

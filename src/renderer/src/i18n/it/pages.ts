@@ -208,6 +208,23 @@ const messages: Translation['pages'] = {
   spotAddFormHint: 'Modulo di contatto o iscrizione da CraftForms',
   spotAddVideo: 'Aggiungi un video qui…',
   spotAddVideoHint: 'YouTube o Vimeo, leggero e rispettoso della privacy',
+  spotEditCollection: 'Modifica “{name}” in Raccolte',
+  spotEditCollectionHint: 'Questo elenco è scritto dalle voci della raccolta',
+  spotMakeCollection: 'Rendi questo elenco una raccolta',
+  spotMakeCollectionHint: {
+    one: '{count} elemento diventa una voce',
+    other: '{count} elementi diventano voci'
+  },
+  collectionMade: {
+    one: '“{name}” creata, con {count} voce.',
+    other: '“{name}” creata, con {count} voci.'
+  },
+  spotEditValue: 'Valore di “{name}” ({field}): modifica in Collezioni',
+  spotEditValueHint: 'Scritto dalla voce: cambia quando cambia la voce',
+  spotShowValue: 'Mostra un valore di una collezione…',
+  spotShowValueHint: 'Un prezzo o un nome che segue la voce',
+  collectionShown: '“{name}” ora è mostrata in questo elenco. Modifica le voci in Collezioni.',
+  valueShown: 'Questo punto ora mostra un valore di “{name}”.',
   spotVideoAdd: 'Aggiungi video'
 }
 

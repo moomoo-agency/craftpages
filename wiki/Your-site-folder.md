@@ -59,8 +59,17 @@ videos are better on YouTube, Vimeo or Cloudflare Stream, embedded in your page.
 ## The `.sitecms` folder
 
 CraftPages creates `.sitecms/` inside your site folder. It holds unsaved drafts, backups for
-undo, blog drafts, this site's settings, the [publish history](Publishing#publish-history)
-and, with [[Sync between computers]] on, sync settings for this computer. It is
-never published. Keep it with the folder (commit it to git if you use git) so drafts,
-history and the [overwrite check](Working-with-others) travel with the site. If you also
-deploy with `wrangler`, add `.sitecms` to a `.assetsignore` file in the site folder.
+undo, blog drafts, [[Collections]] entries, this site's settings, the
+[publish history](Publishing#publish-history) and, with [[Sync between computers]] on, sync
+settings for this computer. It is never published. Keep it with the folder (commit it to git
+if you use git) so drafts, history and the [overwrite check](Working-with-others) travel
+with the site. To have it on another computer, use [[Sync between computers]] or git.
+
+A CSV or JSON file a collection reads its entries from is added to **Never upload** when you
+choose it (or make it with **Save to file**), so it stays off the site too.
+
+**This only holds when CraftPages publishes the site.** If the folder goes online another way
+(uploaded by hand over FTP, or deployed from a git repository by Netlify, GitHub Pages or
+`wrangler`), everything in it goes up, `.sitecms/` and data files included. Leave them out in
+that tool: `.sitecms` in a `.assetsignore` file for `wrangler`, the host's ignore settings
+for the others. A `.htaccess` rule only helps on Apache hosts; most static hosts ignore it.

@@ -13,7 +13,9 @@ Open **Blog** in the sidebar.
    borrowed as a layout. Prefer dedicated blog pages? **Copy prompt** gives your AI
    ([[Connect an AI]]) a prompt to create them.
 2. **Point at the post parts:** where the article goes, the title, date, cover image and
-   tags.
+   tags. **Leave out** what belongs to the sample article (a summary box, a reading time, a
+   "next article" link). A left-out part is emptied so the layout around it keeps its shape;
+   tick **Take it out completely** for a box inside the article's own flow.
 3. **Point at the list parts:** the area with cards, one existing card and its fields, the
    pagination and the heading. If the page has no card or pagination, a simple one is used.
 4. **Preview with sample posts.** Nothing is written to your site yet.
@@ -55,7 +57,10 @@ that time, as long as CraftPages is running on this computer. Then publish the s
 - A page per post, plus the paginated list, tag pages, `feed.xml` and sitemap entries.
 - Posts are plain HTML pages in your folder. Drafts stay in `.sitecms/drafts/` until they
   are published.
-- Changing a post's address adds a redirect from the old one.
+- Changing a post's address adds a redirect from the old one. Moving the whole blog (Post
+  URLs → Post list address, `/blog/` to `/insights/`) redirects the old list address and its
+  feed, and offers to point links to the old address at the new one.
+- With [[Site details]] describing the business, each post names it as its `publisher`.
 - Pages the blog builds are rebuilt on every save. They can't be edited themselves: open them
   from **Pages** to see them as visitors do, and change the layout pages instead.
 - Once the blog is published, the layout pages are left off the site, and links to them on

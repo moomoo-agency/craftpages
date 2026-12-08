@@ -713,9 +713,19 @@ export async function saveSiteSettings(
   if (next.deploy.workerName && !WORKER_NAME.test(next.deploy.workerName))
     throw new Error('Worker names use lowercase letters, digits and dashes (up to 63 characters).')
   next.blog.permalink = normalizePermalink(next.blog.permalink)
+  const previousList = normalizePath(
+    (await getSiteSettings(root)).blog.listPath || DEFAULT_LIST_PATH
+  )
   next.blog.listPath = normalizePath(next.blog.listPath || DEFAULT_LIST_PATH)
   if (next.blog.listPath === '/')
     throw new Error('The post list needs its own address, e.g. /blog/.')
+  // A moved post list: its old address redirects, and links to it are offered to move.
+  next.blog.formerListPaths = [
+    ...new Set([
+      ...(next.blog.formerListPaths ?? []),
+      ...(previousList !== next.blog.listPath ? [previousList] : [])
+    ])
+  ].filter((path) => path !== next.blog.listPath)
   next.blog.postsPerPage = Math.max(1, Math.round(Number(next.blog.postsPerPage) || 10))
   next.blog.title = next.blog.title.trim() || 'Blog'
   next.seo.titlePattern = next.seo.titlePattern.trim() || '%title%'

@@ -22,6 +22,7 @@ import languages from './languages'
 import consent from './consent'
 import tracking from './tracking'
 import tools from './tools'
+import collections from './collections'
 
 export const en = {
   common,
@@ -47,7 +48,8 @@ export const en = {
   languages,
   consent,
   tracking,
-  tools
+  tools,
+  collections
 }
 
 export type Catalog = typeof en

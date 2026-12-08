@@ -1,5 +1,61 @@
 # Changelog
 
+## 1.7.0 (2026-12-08)
+
+- **Collections: lists you fill in like a form.** Right-click a card in a repeating list
+  (team members, services, prices) and choose **Make this list a collection**. Its fields are
+  read from the items (text, text with formatting, images, links; what is the same in every
+  item stays part of the card), and every item becomes an entry. From then on the list is
+  written from the entries in the page's own card design, and everything else on the page
+  stays byte for byte.
+  - **Collections** in the sidebar: add, edit, duplicate, reorder and delete entries; draft
+    entries stay off the site. Rename fields, and make a text field a number or a date.
+  - Per list: order by a field, show at most N, and only entries whose field has a value.
+  - **Entry pages**: one page per published entry, made from a page of your site used as
+    the design (point at where each field goes). Pick the address (`/team/{slug}/`); the
+    cards' link can open the entry's page. A changed address or a removed entry leaves a 301
+    (in `_redirects`, and `.htaccess` for web hosts). The design page comes off the
+    published site. The sitemap and site search follow.
+  - For the AI: `list_collections`, `get_entries` and `update_entries`. Entry changes come
+    as a proposal with the pages they change; the entries are saved when you accept it.
+  - **One collection, several lists.** "Make this list a collection" can show a collection
+    you have instead: the services on the home page in a shorter card, the case studies in a
+    slider. Items are matched to entries by title, parts to fields; a part can become a new
+    field (filled from that list) or stay as designed. A shorter list keeps its length.
+  - Cards follow each entry in more than text: ids and anchors made from the title
+    (`#pricing`), "01, 02…" numbers and lazy loading after the first image. Bulleted lists
+    become **List** fields; `<dt>`/`<dd>` pairs and the heading above a list name their fields;
+    a link with no address is unwrapped (or, standing alone, removed).
+  - **Add field** in Settings, and a **Long text** type for an entry page's story
+    (paragraphs, `##` headings, `-` lists, `>` quotes, `**bold**`, links).
+  - **For search engines**: a collection says what its entries are (people, services,
+    products, case studies, articles, events, testimonials, FAQ) and which field is which
+    property. Lists get an `ItemList`, entry pages a `WebPage` with the entry as its main
+    entity; "from €48,000" becomes an offer with a minimum price. With Site details describing
+    the business, entries point at it (provider, worksFor, publisher, itemReviewed).
+  - **Entries from a CSV or JSON file** in the site folder (read-only in the app; **Read the
+    file again**), kept off the published site. **Save to file** exports them.
+  - **A single value anywhere**: right-click a price or a name in running text, **Show a value
+    from a collection…**, and it follows that entry's field.
+  - A count-up number on an entry page's design (`data-count`) counts to the entry's figure.
+  - **In several languages.** On a site with languages, each entry is translated once (the
+    original shown above each field) and every page in that language shows it; untranslated
+    entries show the original. States per entry (not translated, partly, original changed,
+    translated), the cards' own words ("What you get") per page, a **Translated** switch per
+    field, entry pages per language with their own address and `hreflang`, a translatable copy
+    of the entry page design, links that stay in the language, translations in CSV/JSON
+    columns (`title.nl`) and for the AI (`language` on `get_entries` and `update_entries`).
+    Hand-translated cards already on a page are read in. Copying pages to a language updates
+    the collections on them.
+  - Saving entries over changes made meanwhile (by an AI or another window) is refused and the
+    entries are shown again, instead of the other changes being undone.
+- **Blog:** a left-out part of the post layout can be **taken out completely** (an info box
+  inside the article) instead of emptied. Moving the post list (`/blog/` to `/insights/`)
+  redirects the old address and feed, and offers to point links at the new one. Posts name the
+  business from Site details as their publisher; saving Site details updates them.
+- **Site details:** postcodes such as `3011 AB`, `SW1A 1AA` and `K1A 0B1` are read whole
+  from the page's address.
+
 ## 1.6.0 (2026-12-04)
 
 - **Right-click in the page editor.** Right-click any part of a page for what can go

@@ -22,6 +22,7 @@ import languages from './languages'
 import consent from './consent'
 import tracking from './tracking'
 import tools from './tools'
+import collections from './collections'
 import type { Translation } from '../types'
 
 export const uk: Translation = {
@@ -48,5 +49,6 @@ export const uk: Translation = {
   languages,
   consent,
   tracking,
-  tools
+  tools,
+  collections
 }

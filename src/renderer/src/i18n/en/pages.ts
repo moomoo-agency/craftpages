@@ -206,5 +206,22 @@ export default {
   spotAddFormHint: 'Contact or signup form from CraftForms',
   spotAddVideo: 'Add a video here…',
   spotAddVideoHint: 'YouTube or Vimeo, light and privacy-friendly',
+  spotEditCollection: 'Edit “{name}” in Collections',
+  spotEditCollectionHint: 'This list is written from the collection’s entries',
+  spotMakeCollection: 'Make this list a collection',
+  spotMakeCollectionHint: {
+    one: '{count} item becomes an entry',
+    other: '{count} items become entries'
+  } satisfies Msg,
+  collectionMade: {
+    one: '“{name}” made, with {count} entry.',
+    other: '“{name}” made, with {count} entries.'
+  } satisfies Msg,
+  spotEditValue: 'Value from “{name}” ({field}): edit in Collections',
+  spotEditValueHint: 'Written from the entry: it changes when the entry does',
+  spotShowValue: 'Show a value from a collection…',
+  spotShowValueHint: 'A price or a name that follows the entry',
+  collectionShown: '“{name}” now shows in this list. Edit its entries in Collections.',
+  valueShown: 'This spot now shows a value from “{name}”.',
   spotVideoAdd: 'Add video'
 } satisfies Record<string, Msg>

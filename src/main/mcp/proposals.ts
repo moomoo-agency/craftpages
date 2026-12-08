@@ -25,6 +25,17 @@ export interface ChangeOp {
 }
 
 const proposals: Proposal[] = []
+
+/**
+ * Work that goes with a proposal beyond its files: a collection's entries are app data
+ * (`.sitecms/collections/`), saved when the pages they change are accepted, and put back
+ * when those are reverted.
+ */
+export interface ProposalHooks {
+  accepted?: () => Promise<void>
+  reverted?: () => Promise<void>
+}
+const hooks = new Map<string, ProposalHooks>()
 const waiters = new Map<string, Set<() => void>>()
 let autoAccept = false
 const decisionListeners = new Set<(proposal: Proposal) => void>()
@@ -101,7 +112,8 @@ export async function createProposal(
   title: string,
   description: string,
   client: string,
-  changes: ChangeOp[]
+  changes: ChangeOp[],
+  extra?: ProposalHooks
 ): Promise<Proposal> {
   const root = requireRoot()
   if (!Array.isArray(changes) || changes.length === 0)
@@ -142,6 +154,7 @@ export async function createProposal(
     files
   }
   proposals.push(proposal)
+  if (extra) hooks.set(proposal.id, extra)
   changed()
   if (autoAccept) await acceptProposal(proposal.id)
   return proposal
@@ -170,6 +183,7 @@ export async function acceptProposal(id: string): Promise<void> {
       proposal.files.map((file) => ({ path: file.path, content: file.after })),
       `AI: ${proposal.title}`
     )
+    await hooks.get(proposal.id)?.accepted?.()
     proposal.status = 'accepted'
   } catch (error) {
     proposal.status = 'failed'
@@ -191,6 +205,7 @@ export async function revertProposal(id: string): Promise<void> {
   if (proposal.status !== 'accepted' || !proposal.historyId)
     throw new Error('Only accepted proposals can be reverted')
   await revert(requireRoot(), proposal.historyId)
+  await hooks.get(proposal.id)?.reverted?.()
   proposal.status = 'reverted'
   changed(proposal)
 }

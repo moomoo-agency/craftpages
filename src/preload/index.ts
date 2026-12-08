@@ -187,6 +187,24 @@ const api: Api = {
   releaseFormsWebsite: (domain) => ipcRenderer.invoke('forms:release-website', domain),
   pageForms: (path) => ipcRenderer.invoke('forms:page-forms', path),
   pageSpot: (path, n, tag) => ipcRenderer.invoke('page:spot', path, n, tag),
+  listCollections: () => ipcRenderer.invoke('collections:list'),
+  getCollection: (id) => ipcRenderer.invoke('collections:get', id),
+  inspectList: (path, n) => ipcRenderer.invoke('collections:inspect', path, n),
+  makeCollection: (path, n, name, labels) =>
+    ipcRenderer.invoke('collections:make', path, n, name, labels),
+  updateCollection: (id, update) => ipcRenderer.invoke('collections:update', id, update),
+  deleteCollection: (id) => ipcRenderer.invoke('collections:delete', id),
+  matchList: (path, n, id) => ipcRenderer.invoke('collections:match', path, n, id),
+  addList: (path, n, id, targets, labels) =>
+    ipcRenderer.invoke('collections:addList', path, n, id, targets, labels),
+  addSingle: (path, n, id, entryId, field) =>
+    ipcRenderer.invoke('collections:addSingle', path, n, id, entryId, field),
+  dataFiles: () => ipcRenderer.invoke('collections:dataFiles'),
+  entryPageFiles: () => ipcRenderer.invoke('collections:entryPageFiles'),
+  refreshCollection: (id) => ipcRenderer.invoke('collections:refresh', id),
+  exportCollection: (id, path) => ipcRenderer.invoke('collections:export', id, path),
+  collectionLanguages: (id) => ipcRenderer.invoke('collections:languages', id),
+  copyEntryDesign: (id, language) => ipcRenderer.invoke('collections:copyDesign', id, language),
   placeCraftForm: (path, target, choice) => ipcRenderer.invoke('forms:place', path, target, choice),
   formPreviewMarkup: (formId) => ipcRenderer.invoke('forms:preview-markup', formId),
   insertForm: (path, locator, position, formId, domain) =>

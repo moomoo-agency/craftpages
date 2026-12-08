@@ -61,5 +61,5 @@ store.
 | Synced | Not synced |
 |---|---|
 | Every site file, including ones kept off the site | Tokens and passwords (each computer's keychain) |
-| `site.json` (project settings), drafts, posts, original images | Local undo history |
+| `site.json` (project settings), drafts, posts, collections, original images | Local undo history |
 | Publish history (who published what, and when) | Which connection this computer uses |

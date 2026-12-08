@@ -233,6 +233,27 @@ const messages: Translation['pages'] = {
   spotAddFormHint: 'Форма звʼязку чи підписки з CraftForms',
   spotAddVideo: 'Додати відео сюди…',
   spotAddVideoHint: 'YouTube або Vimeo, легке й дбайливе до приватності',
+  spotEditCollection: 'Редагувати «{name}» у Колекціях',
+  spotEditCollectionHint: 'Цей список пишеться із записів колекції',
+  spotMakeCollection: 'Зробити цей список колекцією',
+  spotMakeCollectionHint: {
+    one: '{count} елемент стане записом',
+    few: '{count} елементи стануть записами',
+    many: '{count} елементів стануть записами',
+    other: '{count} елемента стануть записами'
+  },
+  collectionMade: {
+    one: '«{name}» створено, {count} запис.',
+    few: '«{name}» створено, {count} записи.',
+    many: '«{name}» створено, {count} записів.',
+    other: '«{name}» створено, {count} запису.'
+  },
+  spotEditValue: 'Значення з «{name}» ({field}): редагувати в Колекціях',
+  spotEditValueHint: 'Пишеться із запису: змінюється разом із ним',
+  spotShowValue: 'Показати значення з колекції…',
+  spotShowValueHint: 'Ціна чи ім’я, що йде за записом',
+  collectionShown: '«{name}» тепер показано в цьому списку. Записи редагуються в Колекціях.',
+  valueShown: 'Це місце тепер показує значення з «{name}».',
   spotVideoAdd: 'Додати відео'
 }
 

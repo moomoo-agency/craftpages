@@ -118,8 +118,9 @@ function readHeadInfo(text: string): HeadInfo {
       result.alternates.push({ hreflang: attr(element, 'hreflang')!, href: attr(element, 'href')! })
     } else if (
       element.tagName === 'meta' &&
-      attr(element, 'name') === 'generator' &&
-      attr(element, 'content') === 'CraftPages'
+      ((attr(element, 'name') === 'generator' && attr(element, 'content') === 'CraftPages') ||
+        // A collection's entry page: written with its own lang and hreflang (collections.ts).
+        attr(element, 'name') === 'craftpages:collection')
     ) {
       result.generated = true
     }

@@ -56,6 +56,7 @@ import { fetchVideo, insertVideo, refreshVideos } from './video-site'
 import type { VideoEdit, VideoInfo, VideoRatio } from '../shared/video'
 import * as craftforms from './craftforms'
 import { spotAt } from './page-spots'
+import * as collections from './collections'
 import * as media from './media'
 import {
   broadcastMcpStatus,
@@ -82,6 +83,7 @@ import { detectExternalFonts, selfHostFonts } from './fonts'
 import * as snapshots from './sync/snapshots'
 import * as sync from './sync/engine'
 import type {
+  CollectionUpdate,
   AppSettings,
   SiteLanguage,
   SearchChange,
@@ -595,8 +597,19 @@ export function registerIpc(appIcon: string): void {
       return result
     },
     'languages:copy': async (_event, code: string, paths: string[]) => {
-      const result = await translations.copyToLanguage(requireRoot(), code, paths)
-      if (result.created.length) setWorkspace(await scanWorkspace(requireRoot()))
+      const root = requireRoot()
+      const result = await translations.copyToLanguage(root, code, paths)
+      if (result.created.length) {
+        // Lists on the copies show the collection's translations into that language (if any).
+        const copied = new Set(paths)
+        for (const collection of await collections.readCollections(root))
+          if (
+            collection.lists.some((list) => copied.has(list.page)) ||
+            (collection.singles ?? []).some((single) => copied.has(single.page))
+          )
+            await collections.generateCollection(root, collection).catch(() => null)
+        setWorkspace(await scanWorkspace(root))
+      }
       return result
     },
     'languages:grid': () => translations.translationsGrid(requireRoot()),
@@ -699,8 +712,17 @@ export function registerIpc(appIcon: string): void {
     },
     'details:get': () => siteDetails.detailsState(requireRoot()),
     'details:mark': (_event, keys: DetailKey[]) => siteDetails.markDetails(requireRoot(), keys),
-    'details:save': (_event, details: SiteDetails) =>
-      siteDetails.saveDetails(requireRoot(), details),
+    'details:save': async (_event, details: SiteDetails) => {
+      const root = requireRoot()
+      const saved = await siteDetails.saveDetails(root, details)
+      // Collections' structured data points at the business (provider, worksFor…).
+      for (const collection of await collections.readCollections(root))
+        if (collection.schema)
+          await collections.generateCollection(root, collection).catch(() => null)
+      // Blog posts name the business as their publisher.
+      if ((await generatedFiles(root)).length) await generateBlog(root).catch(() => null)
+      return saved
+    },
     'details:unmark': (_event, key: DetailKey) => siteDetails.unmarkDetail(requireRoot(), key),
     'deploy:domain:replace': async (_event, hostname: string) => {
       const root = requireRoot()
@@ -898,6 +920,69 @@ export function registerIpc(appIcon: string): void {
     'forms:page-forms': (_event, path: string) => craftforms.plainFormsOnPage(requireRoot(), path),
     'page:spot': (_event, path: string, n: number, tag: string) =>
       spotAt(requireRoot(), path, n, tag),
+    'collections:list': async () =>
+      (await collections.readCollections(requireRoot())).map(collections.summaryOf),
+    'collections:get': (_event, id: string) => collections.readCollection(requireRoot(), id),
+    'collections:inspect': (_event, path: string, n: number) =>
+      collections.inspectList(requireRoot(), path, n),
+    'collections:make': async (
+      _event,
+      path: string,
+      n: number,
+      name: string,
+      labels: Record<string, string>
+    ) => {
+      return collections.makeCollection(requireRoot(), path, n, name, labels)
+    },
+    'collections:update': async (_event, id: string, update: CollectionUpdate) => {
+      const result = await collections.updateCollection(requireRoot(), id, update)
+      if (result.generated.written.length || result.generated.removed.length)
+        setWorkspace(await scanWorkspace(requireRoot()))
+      return result
+    },
+    'collections:dataFiles': () => collections.dataFiles(requireRoot()),
+    'collections:entryPageFiles': () => collections.entryPageFiles(requireRoot()),
+    'collections:match': (_event, path: string, n: number, id: string) =>
+      collections.matchList(requireRoot(), path, n, id),
+    'collections:addList': (
+      _event,
+      path: string,
+      n: number,
+      id: string,
+      targets: Record<string, string>,
+      labels: Record<string, string>
+    ) => collections.addList(requireRoot(), path, n, id, targets, labels),
+    'collections:addSingle': (
+      _event,
+      path: string,
+      n: number,
+      id: string,
+      entryId: string,
+      field: string
+    ) => collections.addSingle(requireRoot(), path, n, id, entryId, field),
+    'collections:refresh': async (_event, id: string) => {
+      const result = await collections.refreshCollection(requireRoot(), id)
+      if (result.generated.written.length || result.generated.removed.length)
+        setWorkspace(await scanWorkspace(requireRoot()))
+      return result
+    },
+    'collections:export': async (_event, id: string, path: string) => {
+      const result = await collections.exportCollection(requireRoot(), id, path)
+      setWorkspace(await scanWorkspace(requireRoot()))
+      return result
+    },
+    'collections:languages': (_event, id: string) =>
+      collections.collectionLanguages(requireRoot(), id),
+    'collections:copyDesign': async (_event, id: string, language: string) => {
+      const path = await collections.copyEntryDesign(requireRoot(), id, language)
+      setWorkspace(await scanWorkspace(requireRoot()))
+      return path
+    },
+    'collections:delete': async (_event, id: string) => {
+      const result = await collections.deleteCollection(requireRoot(), id)
+      setWorkspace(await scanWorkspace(requireRoot()))
+      return result
+    },
     'forms:place': async (
       _event,
       path: string,

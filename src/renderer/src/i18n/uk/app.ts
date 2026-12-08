@@ -3,6 +3,7 @@ import type { Translation } from '../types'
 const messages: Translation['app'] = {
   viewPages: 'Сторінки',
   viewBlog: 'Блог',
+  viewCollections: 'Колекції',
   viewComponents: 'Спільні частини',
   viewMedia: 'Медіа',
   viewSeo: 'SEO',

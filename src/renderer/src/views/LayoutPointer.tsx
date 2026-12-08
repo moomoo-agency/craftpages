@@ -356,6 +356,7 @@ export default function LayoutPointer({
         const n = numbers[i]
         if (n === null) continue
         const picked = await window.api.pointAt(next.key, n)
+        if (saved[i][1].whole) picked.locator = { ...picked.locator, whole: true }
         restored[saved[i][0]] = [...(restored[saved[i][0]] ?? []), picked]
       }
       // The card's parts are saved as paths inside the card.
@@ -470,6 +471,14 @@ export default function LayoutPointer({
       [step.id]: (all[step.id] ?? []).map((p, i) => (i === at ? parent : p))
     }))
   }
+
+  const setWhole = (at: number, whole: boolean): void =>
+    setPicks((all) => ({
+      ...all,
+      [step.id]: (all[step.id] ?? []).map((p, i) =>
+        i === at ? { ...p, locator: { ...p.locator, whole: whole || undefined } } : p
+      )
+    }))
 
   const remove = (at: number): void =>
     setPicks((all) => ({ ...all, [step.id]: (all[step.id] ?? []).filter((_, i) => i !== at) }))
@@ -637,6 +646,16 @@ export default function LayoutPointer({
                 {t('common.remove')}
               </button>
             </span>
+            {step.id === 'remove' && (
+              <label className="check pointer__pick-whole">
+                <input
+                  type="checkbox"
+                  checked={Boolean(pick.locator.whole)}
+                  onChange={(e) => setWhole(i, e.target.checked)}
+                />
+                <span className="small">{t('blog.removeWhole')}</span>
+              </label>
+            )}
           </div>
         ))}
         {step.multiple && current.length > 0 && (

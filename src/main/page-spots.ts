@@ -5,6 +5,7 @@ import { numberedElements } from './html/spots'
 import { pageForms } from './html/page-forms'
 import { hasDraft } from './drafts'
 import { resolveInWorkspace } from './workspace'
+import { collectionAround, holdsValue, listItemsAround, singleAround } from './collections'
 import type { FormPosition, PageSpot } from '../shared/types'
 
 /**
@@ -65,6 +66,10 @@ export async function spotAt(
     formLocator: form ? locatorOf(body, form) : null,
     inEmbed: Boolean(embed),
     inVideo: Boolean(video),
-    suggested
+    suggested,
+    listItems: listItemsAround(source, n),
+    collection: await collectionAround(root, element),
+    single: await singleAround(root, element),
+    holdsValue: holdsValue(element)
   }
 }

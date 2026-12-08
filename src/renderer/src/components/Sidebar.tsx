@@ -11,7 +11,8 @@ import {
   settings as projectIcon,
   upload,
   plugins,
-  shield
+  shield,
+  grid
 } from '@wordpress/icons'
 import wordmark from '../assets/brand/wordmark.svg?raw'
 import { useT, type Key } from '../i18n'
@@ -26,6 +27,7 @@ import type { McpStatus, SyncStatus, UpdateState, Workspace } from '../../../sha
 export type ViewId =
   | 'pages'
   | 'blog'
+  | 'collections'
   | 'components'
   | 'media'
   | 'seo'
@@ -52,6 +54,7 @@ const NAV_GROUPS = [
     items: [
       { id: 'pages', icon: page },
       { id: 'blog', icon: post },
+      { id: 'collections', icon: grid },
       { id: 'media', icon: image },
       { id: 'seo', icon: seen }
     ]

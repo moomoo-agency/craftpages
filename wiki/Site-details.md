@@ -36,3 +36,8 @@ Every change can be undone, and nothing reaches your site until you publish.
 Pick a type under **Structured data** (LocalBusiness, Restaurant, Store…) and CraftPages
 writes the business's name, address, phone, hours and profiles into the home page's code, in
 the form search engines read. **Price range** (€, €€, $10–30…) is optional. See also [[SEO]].
+
+With a type, a name and the site's **Base URL**, the business gets an address of its own in
+the structured data (`https://your-site/#business`), and the rest of the site points at it:
+blog posts and case studies name it as their publisher, services as their provider, team
+members work for it ([[Collections]]). Saving Site details brings all of them up to date.

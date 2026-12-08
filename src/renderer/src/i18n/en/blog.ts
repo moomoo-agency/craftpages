@@ -212,6 +212,7 @@ export default {
   removePrompt: 'Click anything else that shouldn’t appear on generated pages.',
   removeHelp:
     'For example, a label or a banner. Whole sections are removed; smaller parts are emptied so the layout around them keeps its shape. With “Keep only the picked parts” on, sections without your picks are already gone.',
+  removeWhole: 'Take it out completely (a box in the text, not a column of the layout)',
   removeSkip: 'Nothing else',
 
   // Pointing steps: post list and latest posts

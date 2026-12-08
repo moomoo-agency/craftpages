@@ -5,6 +5,7 @@ export default {
   // Views (sidebar + top bar)
   viewPages: 'Pages',
   viewBlog: 'Blog',
+  viewCollections: 'Collections',
   viewComponents: 'Shared parts',
   viewMedia: 'Media',
   viewSeo: 'SEO',

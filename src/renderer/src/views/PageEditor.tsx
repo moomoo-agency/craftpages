@@ -8,6 +8,8 @@ import VideoPlacer, { VideoLinkModal, type VideoChoice } from './VideoPlacer'
 import VideoPanel from '../components/VideoPanel'
 import MakeFormModal from '../components/MakeFormModal'
 import SpotMenu, { type SpotMenuItem } from '../components/SpotMenu'
+import MakeCollectionModal from '../components/MakeCollectionModal'
+import CollectionValueModal from '../components/CollectionValueModal'
 import SpotWhere from '../components/SpotWhere'
 import { componentName } from '../lib/components'
 import { addressOfFile } from '../../../shared/blog-urls'
@@ -90,6 +92,8 @@ interface Props {
   onOpenForms?: (path: string) => void
   /** Opens another page (its version in another language). */
   onOpenPage?: (path: string) => void
+  /** A collection's list was right-clicked: edit it in Collections. */
+  onOpenCollection?: (id: string) => void
 }
 
 const MODE_LABELS: Record<EditorMode, Key> = {
@@ -190,7 +194,8 @@ export default function PageEditor({
   others = [],
   pages = [],
   onOpenForms,
-  onOpenPage
+  onOpenPage,
+  onOpenCollection
 }: Props): React.JSX.Element {
   const t = useT()
   const frame = useRef<HTMLIFrameElement>(null)
@@ -226,6 +231,17 @@ export default function PageEditor({
   /** "Add a video here" from the menu, and where it goes. */
   const [videoSpot, setVideoSpot] = useState<PageSpot | null>(null)
   const [videoWhere, setVideoWhere] = useState<FormPosition>('after')
+  /** "Make this list a collection" from the menu. */
+  const [collectionSpot, setCollectionSpot] = useState<PageSpot | null>(null)
+  /** "Show a value from a collection" from the menu. */
+  const [valueSpot, setValueSpot] = useState<PageSpot | null>(null)
+  const [hasCollections, setHasCollections] = useState(false)
+  useEffect(() => {
+    window.api.listCollections().then(
+      (all) => setHasCollections(all.length > 0),
+      () => setHasCollections(false)
+    )
+  }, [path])
   const openSpotRef = useRef<(at: { n: number; tag: string; x: number; y: number }) => void>(
     () => undefined
   )
@@ -656,6 +672,45 @@ export default function PageEditor({
         : []),
       ...(spot?.inVideo
         ? [{ label: t('pages.spotVideoSettings'), onSelect: () => setPanel('video') }]
+        : []),
+      ...(spot?.collection && onOpenCollection
+        ? [
+            {
+              label: t('pages.spotEditCollection', { name: spot.collection.name }),
+              hint: t('pages.spotEditCollectionHint'),
+              onSelect: () => onOpenCollection(spot.collection!.id)
+            }
+          ]
+        : []),
+      ...(spot?.single && onOpenCollection
+        ? [
+            {
+              label: t('pages.spotEditValue', {
+                name: spot.single.name,
+                field: spot.single.field
+              }),
+              hint: t('pages.spotEditValueHint'),
+              onSelect: () => onOpenCollection(spot.single!.id)
+            }
+          ]
+        : []),
+      ...(spot?.holdsValue && hasCollections && !spot.single && !spot.collection
+        ? [
+            {
+              label: t('pages.spotShowValue'),
+              hint: t('pages.spotShowValueHint'),
+              onSelect: () => setValueSpot(spot)
+            }
+          ]
+        : []),
+      ...(spot?.listItems
+        ? [
+            {
+              label: t('pages.spotMakeCollection'),
+              hint: t('pages.spotMakeCollectionHint', { count: spot.listItems }),
+              onSelect: () => setCollectionSpot(spot)
+            }
+          ]
         : []),
       ...(spot && spot.formIndex !== null
         ? [
@@ -1346,6 +1401,51 @@ export default function PageEditor({
             setFormsToken((n) => n + 1)
             await load()
             setMessage({ kind: 'success', text })
+          }}
+        />
+      )}
+      {collectionSpot && (
+        <MakeCollectionModal
+          path={path}
+          n={collectionSpot.n}
+          onClose={() => setCollectionSpot(null)}
+          onDone={async (collection, added) => {
+            setCollectionSpot(null)
+            setHasCollections(true)
+            if (added) {
+              await load()
+              setMessage({
+                kind: 'success',
+                text: t('pages.collectionShown', { name: collection.name })
+              })
+              return
+            }
+            // Its entries are edited in Collections from now on: go there.
+            if (onOpenCollection) return onOpenCollection(collection.id)
+            await load()
+            setMessage({
+              kind: 'success',
+              text: t('pages.collectionMade', {
+                name: collection.name,
+                count: collection.entries.length
+              })
+            })
+          }}
+        />
+      )}
+      {valueSpot && (
+        <CollectionValueModal
+          path={path}
+          n={valueSpot.n}
+          image={valueSpot.tag === 'img'}
+          onClose={() => setValueSpot(null)}
+          onDone={async (collection) => {
+            setValueSpot(null)
+            await load()
+            setMessage({
+              kind: 'success',
+              text: t('pages.valueShown', { name: collection.name })
+            })
           }}
         />
       )}

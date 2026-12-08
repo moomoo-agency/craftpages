@@ -109,6 +109,9 @@ export function analyze(source: string): Analysis {
     }
     // The language switcher is CraftPages' own: its links and labels are written for each page.
     if (attr(element, 'data-craftpages-languages') !== undefined) return false
+    // A collection's list is written from its entries (Collections), not edited in place.
+    if (attr(element, 'data-craftpages-collection') !== undefined) return false
+    if (attr(element, 'data-craftpages-value') !== undefined) return false
     if (element.tagName === 'img' && location?.startTag) {
       mark(element, 'image')
       return false

@@ -239,7 +239,7 @@ function termsPatch(
  * one, or the element it only wraps, so a link inside a heading (<h3><a>Title</a></h3>)
  * keeps its link.
  */
-function textHolder(element: Element): Element {
+export function textHolder(element: Element): Element {
   let node = element
   for (;;) {
     const kids = children(node)
@@ -252,7 +252,7 @@ function textHolder(element: Element): Element {
   }
 }
 
-function contains(ancestor: Element, element: Element): boolean {
+export function contains(ancestor: Element, element: Element): boolean {
   for (let node: unknown = element; node && typeof node === 'object' && 'tagName' in node;) {
     if (node === ancestor) return true
     node = (node as Element).parentNode
@@ -267,7 +267,7 @@ const NON_VISUAL = new Set(['script', 'style', 'link', 'meta', 'template', 'nosc
  * What goes when a post has no image: the layout's image and the wrappers that only hold it
  * (a figure with its caption, the card's image link…), never `stop` or anything above it.
  */
-function imageRemoval(img: Element, stop: Element): Patch | null {
+export function imageRemoval(img: Element, stop: Element): Patch | null {
   let block = img
   for (
     let parent = img.parentNode as Element | null;
@@ -286,7 +286,7 @@ function imageRemoval(img: Element, stop: Element): Patch | null {
 }
 
 /** Drops patches inside a removed range (they'd overlap it), and adds the removal. */
-function withRemoval(patches: Patch[], removal: Patch | null): Patch[] {
+export function withRemoval(patches: Patch[], removal: Patch | null): Patch[] {
   if (!removal) return patches
   return [
     ...patches.filter((patch) => patch.end <= removal.start || patch.start >= removal.end),
@@ -306,7 +306,8 @@ const holdsTag = (element: Element, tags: string[]): boolean =>
  * - `keepOnly`: whole sections of the main content that hold no picked part are
  *   removed. The section a pick sits in keeps its inner structure (its grid).
  * - Left-out parts: a top-level section is removed; anything smaller is emptied,
- *   so the grid or flex layout around it keeps its shape.
+ *   so the grid or flex layout around it keeps its shape, unless the owner chose to take
+ *   it out completely (`whole`).
  */
 function trimPatches(
   document: ReturnType<typeof parseWithLocations>,
@@ -352,7 +353,7 @@ function trimPatches(
     const element = resolveLocator(document, locator)
     // Never cut into a picked part, or around one.
     if (!element || holdsKept(element) || insideKept(element)) continue
-    if (topLevel(element)) remove.add(element)
+    if (topLevel(element) || locator.whole) remove.add(element)
     else empty.add(element)
   }
 
@@ -1010,7 +1011,9 @@ export function finishPage(html: string, finish: HeadFinish): string {
     const page = finish.jsonLd && {
       ...finish.jsonLd,
       // Point at the site's organisation instead of repeating it.
-      ...(organization?.['@id'] && 'publisher' in finish.jsonLd
+      ...(organization?.['@id'] &&
+      'publisher' in finish.jsonLd &&
+      !(finish.jsonLd.publisher as Record<string, unknown> | undefined)?.['@id']
         ? { publisher: { '@id': organization['@id'] } }
         : {})
     }

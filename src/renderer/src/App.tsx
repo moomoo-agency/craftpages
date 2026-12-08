@@ -8,6 +8,7 @@ import SeoView from './views/SeoView'
 import SearchView from './views/SearchView'
 import ConsentView from './views/ConsentView'
 import FormsView from './views/FormsView'
+import CollectionsView from './views/CollectionsView'
 import ProjectsModal from './components/ProjectsModal'
 import MediaView from './views/MediaView'
 import SettingsView from './views/SettingsView'
@@ -226,9 +227,12 @@ function App(): React.JSX.Element {
 
   /** Forms view opened from a page: that page's forms first. */
   const [formsFocus, setFormsFocus] = useState<string | undefined>(undefined)
+  /** A collection to open in Collections (from the page editor's right-click). */
+  const [collectionFocus, setCollectionFocus] = useState<string | null>(null)
 
   const navigate = (next: ViewId): void => {
     if (next !== 'forms') setFormsFocus(undefined)
+    setCollectionFocus(null)
     // Coming back from Publish (or going there): the live site may have just caught up.
     if (next === 'publish' || view === 'publish') refreshPending()
     setView(next)
@@ -358,6 +362,10 @@ function App(): React.JSX.Element {
                   navigate('forms')
                 }}
                 onOpenPage={(path) => editPage(path)}
+                onOpenCollection={(id) => {
+                  navigate('collections')
+                  setCollectionFocus(id)
+                }}
               />
             ) : (
               <PagesView
@@ -377,6 +385,14 @@ function App(): React.JSX.Element {
               mcp={mcp}
               onOpenPage={(path) => editPage(path)}
               onOpenAi={() => navigate('ai')}
+            />
+          )}
+          {view === 'collections' && (
+            <CollectionsView
+              key={`${workspace?.root}#${collectionFocus ?? ''}`}
+              workspace={workspace}
+              focusId={collectionFocus}
+              onEditPage={(path) => editPage(path)}
             />
           )}
           {view === 'components' && <ComponentsView workspace={workspace} onEditPage={editPage} />}

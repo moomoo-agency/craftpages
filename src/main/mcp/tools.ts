@@ -10,6 +10,17 @@ import { getSiteSettings } from '../settings'
 import { getWorkspace, requireRoot } from '../state'
 import { listFiles, resolveInWorkspace } from '../workspace'
 import { GUIDES } from '../guides'
+import {
+  afterWrite,
+  applyEntries,
+  applyTranslations,
+  collectionLanguages,
+  planCollection,
+  readCollection,
+  readCollections,
+  summaryOf,
+  writeCollection
+} from '../collections'
 import { getSelection } from './selection'
 import { proposalPreviewUrl } from './previews'
 import {
@@ -20,7 +31,14 @@ import {
   waitForDecision,
   type ChangeOp
 } from './proposals'
-import type { FormsList, Proposal } from '../../shared/types'
+import type {
+  Collection,
+  CollectionUpdate,
+  FieldValue,
+  FormsList,
+  Proposal
+} from '../../shared/types'
+import { translatable, translationState } from '../../shared/collection-languages'
 
 export type ToolContent =
   { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }
@@ -83,7 +101,24 @@ export const INSTRUCTIONS = `CraftPages is a desktop editor for a plain-HTML sta
 - Keep edits minimal and exact: an "edit" replaces old_text with new_text, and old_text must match the file exactly once. Keep untouched markup byte-identical.
 - Header, footer and nav are copied into every page; list_components shows which blocks repeat, and a change to one usually belongs on every page that has it.
 - render_preview returns a screenshot of a page, optionally with a pending proposal applied, so you can check your work visually.
-- Some features are built into CraftPages (e.g. site search, forms). Before adding one, call list_guides and read the matching guide with get_guide, and follow it instead of building your own.`
+- Some features are built into CraftPages (e.g. site search, forms). Before adding one, call list_guides and read the matching guide with get_guide, and follow it instead of building your own.
+- Lists on pages marked data-craftpages-collection, and elements marked data-craftpages-value, are written from a collection's entries: don't edit them in the HTML (it is overwritten). Read them with list_collections and get_entries, and change them with update_entries.`
+
+/** The AI connection is app-wide, but it may only ever change the project that is open now. */
+function checkProject(args: Record<string, unknown>): void {
+  const workspace = getWorkspace()
+  if (!workspace) throw new Error('No project is open in CraftPages.')
+  const named = str(args, 'project', false)
+  if (!named)
+    throw new Error(
+      'Pass "project" (from site_info) so the change can be checked against the open project.'
+    )
+  if (named !== workspace.folder && named !== workspace.root) {
+    throw new Error(
+      `The open project is "${workspace.folder}", not "${named}". The user may have switched projects: call site_info and re-read the files before proposing.`
+    )
+  }
+}
 
 export const TOOLS: Tool[] = [
   {
@@ -477,6 +512,171 @@ export const TOOLS: Tool[] = [
     }
   },
   {
+    name: 'list_collections',
+    description:
+      "Collections of the site: sets of entries with the same fields (team members, products, prices). Each is shown in lists on pages (written from the entries in the page's own card design) and optionally on one page per entry. Returns each collection's id, name, fields and where it shows.",
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+    run: async () => {
+      const root = requireRoot()
+      const all = await readCollections(root)
+      const languages = await Promise.all(all.map((c) => collectionLanguages(root, c.id)))
+      return json(
+        all.map((collection, i) => ({
+          ...summaryOf(collection),
+          // On a site with languages: the values are in `language`; get_entries with another
+          // language shows its translations, update_entries with it changes them.
+          ...(languages[i].languages.length
+            ? {
+                language: languages[i].base,
+                otherLanguages: languages[i].languages
+                  .map((l) => l.code)
+                  .filter((code) => code !== languages[i].base),
+                translatedFields: collection.fields.filter(translatable).map((f) => f.key)
+              }
+            : {}),
+          titleField: collection.titleField,
+          fields: collection.fields,
+          entryPages: collection.entryPages
+            ? { pattern: collection.entryPages.pattern, template: collection.entryPages.template }
+            : null,
+          // Entries kept in a .csv/.json file of the site: changed there, not with update_entries.
+          sourceFile: collection.source?.path ?? null,
+          schemaType: collection.schema?.type ?? null
+        }))
+      )
+    }
+  },
+  {
+    name: 'get_entries',
+    description:
+      'Every entry of a collection, in order: id, slug, status (published or draft) and values by field key. Text and rich text (inline HTML), link (an address), number, date (YYYY-MM-DD), list (one item per line) and long text (paragraphs split by a blank line, "## " headings, "- " lists, "> " quotes) values are strings; image values are { src, alt } with a root-absolute src. With `language` (another language of the site, see list_collections): each entry\'s translatable original values, its translation into that language, and what is missing or changed since it was translated; plus the cards\' own text (cardTexts, e.g. "Read more") to translate.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        collection: { type: 'string', description: 'Collection id' },
+        language: {
+          type: 'string',
+          description: 'A language code of the site: show the translations into it'
+        }
+      },
+      required: ['collection']
+    },
+    annotations: { readOnlyHint: true },
+    run: async (args) => {
+      const root = requireRoot()
+      const collection = await readCollection(root, str(args, 'collection'))
+      const language = str(args, 'language', false)
+      if (language) return json(await translationView(root, collection, language))
+      return json({
+        fields: collection.fields,
+        titleField: collection.titleField,
+        entries: collection.entries.map(({ id, slug, status, values }) => ({
+          id,
+          slug,
+          status,
+          values
+        }))
+      })
+    }
+  },
+  {
+    name: 'update_entries',
+    description:
+      "Adds, changes or removes entries of a collection. Nothing is written until the user accepts: the pages that change (lists, entry pages, redirects) become one proposal, and the entries are saved when it is accepted. An item with an id changes that entry (only the values given change); one without an id is added at the end. Use only the collection's field keys. Images must be files of the site (list_files). With `language`: translates instead. Each item needs an id and gives translated values (only the collection's translatedFields; for an image give { src: '', alt } to translate its alt text only) and optionally the entry's slug in that language; `card_texts` translates the cards' own text (keys from get_entries with that language). Translate into the language's own words; keep inline HTML and Markdown marks of the original.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: {
+          type: 'string',
+          description: 'The project you are changing, exactly as site_info returns it.'
+        },
+        collection: { type: 'string', description: 'Collection id' },
+        title: { type: 'string', description: 'Short summary the user sees' },
+        description: { type: 'string' },
+        entries: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', description: 'An existing entry; leave out to add one' },
+              slug: {
+                type: 'string',
+                description: 'Its page address name; made from the name when empty'
+              },
+              status: { type: 'string', enum: ['published', 'draft'] },
+              values: { type: 'object', description: 'Values by field key' }
+            }
+          }
+        },
+        remove: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Ids of entries to delete'
+        },
+        language: {
+          type: 'string',
+          description: 'Translate into this language of the site: `entries` then carry translations'
+        },
+        card_texts: {
+          type: 'object',
+          description:
+            'With language: the cards\' own text, { "<list id>": { "<key>": "<translated text>" } }'
+        }
+      },
+      required: ['project', 'collection', 'title']
+    },
+    run: async (args, context) => {
+      checkProject(args)
+      const root = requireRoot()
+      const before = await readCollection(root, str(args, 'collection'))
+      const language = str(args, 'language', false)
+      if (language) {
+        const collection = translated(before, language, args)
+        return proposeCollection(root, before, collection, args, context)
+      }
+      if (before.source)
+        throw new Error(
+          `The entries of "${before.name}" are read from the file ${before.source.path}. Change that file instead (propose_change), and ask the user to press "Read the file again" in Collections.`
+        )
+      const changes = (Array.isArray(args.entries) ? args.entries : []) as {
+        id?: string
+        slug?: string
+        status?: 'published' | 'draft'
+        values?: Record<string, FieldValue>
+      }[]
+      const remove = new Set(Array.isArray(args.remove) ? (args.remove as string[]) : [])
+      for (const id of remove)
+        if (!before.entries.some((entry) => entry.id === id))
+          throw new Error(`No entry with id ${id}`)
+      const keys = new Set(before.fields.map((field) => field.key))
+      const entries: NonNullable<CollectionUpdate['entries']> = before.entries
+        .filter((entry) => !remove.has(entry.id))
+        .map(({ id, slug, status, values }) => ({ id, slug, status, values }))
+      for (const change of changes) {
+        for (const key of Object.keys(change.values ?? {}))
+          if (!keys.has(key))
+            throw new Error(`Unknown field "${key}". Fields: ${[...keys].join(', ')}`)
+        if (change.id) {
+          const entry = entries.find((e) => e.id === change.id)
+          if (!entry) throw new Error(`No entry with id ${change.id}`)
+          entry.values = { ...entry.values, ...(change.values ?? {}) }
+          if (change.status) entry.status = change.status
+          if (change.slug !== undefined) entry.slug = change.slug
+        } else {
+          entries.push({
+            slug: change.slug ?? '',
+            status: change.status ?? 'published',
+            values: change.values ?? {}
+          })
+        }
+      }
+      const collection = structuredClone(before)
+      applyEntries(before, collection, entries)
+      return proposeCollection(root, before, collection, args, context)
+    }
+  },
+  {
     name: 'list_proposals',
     description: 'Proposals made in this app session, newest first, with their status.',
     inputSchema: { type: 'object', properties: {} },
@@ -484,3 +684,147 @@ export const TOOLS: Tool[] = [
     run: async () => json(listProposals().map(summary))
   }
 ]
+
+/** A collection's changed entries as one proposal: the pages they change, saved on accept. */
+async function proposeCollection(
+  root: string,
+  before: Collection,
+  collection: Collection,
+  args: Record<string, unknown>,
+  context: ToolContext
+): Promise<string> {
+  const plan = await planCollection(root, collection)
+  if (!plan.writes.length) {
+    await writeCollection(root, collection)
+    return 'Saved. No page shows these entries yet (drafts, or pages with unsaved edits), so no page changed.'
+  }
+  const proposal = await createProposal(
+    str(args, 'title'),
+    str(args, 'description', false),
+    context.client,
+    plan.writes.map((write) =>
+      write.content === null
+        ? { path: write.path, action: 'delete' as const }
+        : { path: write.path, action: 'write' as const, content: String(write.content) }
+    ),
+    {
+      accepted: async () => {
+        await writeCollection(root, collection)
+        await afterWrite(root)
+      },
+      reverted: () => writeCollection(root, before)
+    }
+  )
+  const kept = plan.kept.length
+    ? ` ${plan.kept.join(', ')} has unsaved edits and will update when the user saves the collection again.`
+    : ''
+  const note =
+    proposal.status === 'pending'
+      ? 'Waiting for the user to accept or reject it in CraftPages. Call get_proposal with wait_seconds to wait.'
+      : `Auto-accept is on: ${proposal.status}.`
+  return `${json(summary(proposal))}\n\n${note}${kept}`
+}
+
+/** What get_entries shows for one language: originals, translations and their state. */
+async function translationView(
+  root: string,
+  collection: Collection,
+  language: string
+): Promise<unknown> {
+  const info = await collectionLanguages(root, collection.id)
+  if (!info.languages.some((l) => l.code === language))
+    throw new Error(`"${language}" isn't one of the site's languages.`)
+  if (language === info.base)
+    throw new Error(
+      `The values of "${collection.name}" are in ${language} already: call get_entries without a language.`
+    )
+  const fields = collection.fields.filter(translatable)
+  const pick = (values: Record<string, FieldValue> | undefined): Record<string, FieldValue> =>
+    Object.fromEntries(
+      fields.filter((f) => values?.[f.key] !== undefined).map((f) => [f.key, values![f.key]])
+    )
+  return {
+    language,
+    originalLanguage: info.base,
+    translatedFields: fields,
+    entries: collection.entries.map((entry) => {
+      const translation = entry.translations?.[language]
+      const state = translationState(collection, entry, language)
+      return {
+        id: entry.id,
+        slug: entry.slug,
+        status: entry.status,
+        original: pick(entry.values),
+        translation: translation
+          ? { values: pick(translation.values), slug: translation.slug ?? '' }
+          : null,
+        state: state.state,
+        missing: state.missing,
+        // The originals that changed since they were translated: update those translations.
+        changed: state.changed.map((key) => ({
+          field: key,
+          translatedFrom: translation?.from[key]
+        }))
+      }
+    }),
+    cardTexts: info.lists
+      .filter((list) => list.texts.length && list.pages[language])
+      .map((list) => ({
+        list: list.id,
+        page: list.pages[language],
+        texts: list.texts.map(({ key, text }) => ({
+          key,
+          original: text,
+          translation:
+            collection.lists.find((l) => l.id === list.id)?.wording?.[language]?.[key] ?? ''
+        }))
+      }))
+  }
+}
+
+/** update_entries with a language: the collection with those translations and card texts. */
+function translated(
+  before: Collection,
+  language: string,
+  args: Record<string, unknown>
+): Collection {
+  if (before.source)
+    throw new Error(
+      `The entries of "${before.name}" are read from the file ${before.source.path}. Add translation columns there (like title.${language}) with propose_change, and ask the user to press "Read the file again" in Collections.`
+    )
+  const collection = structuredClone(before)
+  const keys = new Set(before.fields.filter(translatable).map((f) => f.key))
+  const changes = (Array.isArray(args.entries) ? args.entries : []) as {
+    id?: string
+    slug?: string
+    values?: Record<string, FieldValue>
+  }[]
+  const entries = changes.map((change) => {
+    const entry = before.entries.find((e) => e.id === change.id)
+    if (!entry) throw new Error(`No entry with id ${change.id ?? '(none)'}: translations need one.`)
+    for (const key of Object.keys(change.values ?? {}))
+      if (!keys.has(key))
+        throw new Error(
+          `"${key}" isn't translated (the same in every language) or isn't a field. Translated fields: ${[...keys].join(', ')}`
+        )
+    const translation = entry.translations?.[language]
+    return {
+      id: entry.id,
+      values: { ...translation?.values, ...(change.values ?? {}) },
+      slug: change.slug ?? translation?.slug
+    }
+  })
+  applyTranslations(before, collection, { language, entries })
+  const cards = args.card_texts
+  if (cards && typeof cards === 'object') {
+    for (const [listId, texts] of Object.entries(cards as Record<string, Record<string, string>>)) {
+      const list = collection.lists.find((l) => l.id === listId)
+      if (!list) throw new Error(`No list ${listId} in "${before.name}".`)
+      list.wording = {
+        ...list.wording,
+        [language]: { ...list.wording?.[language], ...texts }
+      }
+    }
+  }
+  return collection
+}
