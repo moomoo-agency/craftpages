@@ -1,6 +1,7 @@
-import { BrowserWindow, clipboard, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { watch, type FSWatcher } from 'fs'
 import { mkdtemp, readdir, readFile, stat, writeFile } from 'fs/promises'
+import { scanNeeds } from './wordpress/clean'
 import { homedir, tmpdir } from 'os'
 import { basename, join } from 'path'
 import * as cloudflare from './deploy/cloudflare'
@@ -48,7 +49,7 @@ import {
   startEditing
 } from './editing'
 import { scanComponents } from './html/components'
-import { revert } from './history'
+import { onWritesDone, revert, writesInProgress } from './history'
 import { importImage } from './images'
 import { fetchGist } from './gist'
 import * as videos from './video-site'
@@ -57,6 +58,9 @@ import type { VideoEdit, VideoInfo, VideoRatio } from '../shared/video'
 import * as craftforms from './craftforms'
 import { spotAt } from './page-spots'
 import * as collections from './collections'
+import * as wordpress from './wordpress'
+import * as tasks from './tasks'
+import * as remoteMedia from './remote-media'
 import * as media from './media'
 import {
   broadcastMcpStatus,
@@ -123,6 +127,13 @@ function registerFormSecrets(value: object): void {
   for (const [name, field] of Object.entries(value)) if (isSecretField(name)) registerSecrets(field)
 }
 
+/** The new site's folder: a plain name (no slashes) inside the chosen location. */
+function newSiteFolder(parent: string, name: string): string {
+  const clean = name.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/^\.+/, '')
+  if (!clean) throw new Error('Type a folder name.')
+  return join(parent, clean)
+}
+
 // ---------- Workspace ----------
 
 let watcher: FSWatcher | null = null
@@ -134,18 +145,35 @@ function watchWorkspace(root: string): void {
   try {
     watcher = watch(root, { recursive: true }, (_event, file) => {
       const name = String(file ?? '')
-      if (name.startsWith('.sitecms') || name.startsWith('.git')) return
-      if (rescanTimer) clearTimeout(rescanTimer)
-      rescanTimer = setTimeout(() => {
-        if (getWorkspace()?.root === root)
-          scanWorkspace(root)
-            .then(setWorkspace)
-            .catch(() => {})
-      }, 300)
+      if (name.startsWith('.sitecms') || name.startsWith('.git') || name.endsWith('.part')) return
+      // A download or a save writes hundreds of files: one rescan at the end, not one per file.
+      if (remoteMedia.isDownloading(root)) return
+      if (writesInProgress()) {
+        rescanAfterWrites = root
+        return
+      }
+      rescanSoon(root)
     })
   } catch {
     watcher = null // recursive watch unsupported: the UI still works, it just won't auto-refresh.
   }
+}
+
+let rescanAfterWrites: string | null = null
+onWritesDone(() => {
+  const root = rescanAfterWrites
+  rescanAfterWrites = null
+  if (root) rescanSoon(root)
+})
+
+function rescanSoon(root: string): void {
+  if (rescanTimer) clearTimeout(rescanTimer)
+  rescanTimer = setTimeout(() => {
+    if (getWorkspace()?.root === root)
+      scanWorkspace(root)
+        .then(setWorkspace)
+        .catch(() => {})
+  }, 300)
 }
 
 export async function openWorkspace(root: string): Promise<void> {
@@ -265,6 +293,83 @@ export function registerIpc(appIcon: string): void {
       return getWorkspace()
     },
     'workspace:get': () => getWorkspace(),
+    'wordpress:pick': async (event) => {
+      const window = BrowserWindow.fromWebContents(event.sender)
+      const options = {
+        title: 'Open a WordPress export',
+        properties: ['openFile' as const],
+        filters: [{ name: 'WordPress export (zip)', extensions: ['zip'] }]
+      }
+      const result = window
+        ? await dialog.showOpenDialog(window, options)
+        : await dialog.showOpenDialog(options)
+      if (result.canceled || !result.filePaths[0]) return null
+      const zip = result.filePaths[0]
+      return { zip, ...(await wordpress.peekWordPress(zip)) }
+    },
+    'wordpress:location': async (event, current?: string) => {
+      const window = BrowserWindow.fromWebContents(event.sender)
+      const options = {
+        title: 'Where should the new site folder go?',
+        buttonLabel: 'Choose',
+        defaultPath: current || app.getPath('documents'),
+        properties: ['openDirectory' as const, 'createDirectory' as const]
+      }
+      const result = window
+        ? await dialog.showOpenDialog(window, options)
+        : await dialog.showOpenDialog(options)
+      return result.canceled || !result.filePaths[0] ? null : result.filePaths[0]
+    },
+    'wordpress:default-location': () => app.getPath('documents'),
+    'wordpress:check-folder': async (_event, parent: string, name: string) => {
+      const folder = newSiteFolder(parent, name)
+      const names = await readdir(folder).catch(() => null)
+      return { path: folder, taken: !!names && names.some((n) => !n.startsWith('.')) }
+    },
+    'wordpress:import': async (_event, zip: string, parent: string, name: string) => {
+      const folder = newSiteFolder(parent, name)
+      const unpacked = await wordpress.unpackWordPress(zip, folder)
+      // Converted before it opens: the views don't load a half-made site while hundreds of
+      // pages are written (that slowed a large import down several times).
+      const report = await wordpress.convertWordPress(unpacked)
+      wordpress.importProgress('open')
+      await openWorkspace(folder)
+      await refreshSearch(folder).catch(() => null)
+      setWorkspace(await scanWorkspace(folder))
+      return report
+    },
+    'remote-media:list': () => remoteMedia.remoteMedia(requireRoot()),
+    'remote-media:download': (_event, host: string) => {
+      // Runs on in the background: progress and the end come as events.
+      const root = requireRoot()
+      void remoteMedia.downloadRemoteMedia(root, host).finally(() => {
+        if (getWorkspace()?.root === root)
+          scanWorkspace(root)
+            .then(setWorkspace)
+            .catch(() => {})
+      })
+    },
+    'remote-media:stop': () => remoteMedia.stopRemoteMedia(requireRoot()),
+    'tasks:list': () => tasks.listTasks(requireRoot()),
+    'tasks:save': (_event, task) => tasks.saveTask(requireRoot(), task),
+    'tasks:delete': (_event, id: string) => tasks.deleteTask(requireRoot(), id),
+    'tasks:add': (_event, list) => tasks.addTasks(requireRoot(), list),
+    'tasks:move': (_event, id: string, to: number) => tasks.moveTask(requireRoot(), id, to),
+    'wordpress:report': async () => {
+      const root = requireRoot()
+      const file = join(root, wordpress.WP_DIR, 'report.json')
+      try {
+        const report = JSON.parse(await readFile(file, 'utf8')) as import('../shared/types').WordPressImportReport
+        // Reports from before forms were told apart: find them once, from the pages.
+        if (report.needs.forms?.length && !report.forms) {
+          report.forms = (await scanNeeds(root)).forms
+          await writeFile(file, JSON.stringify(report, null, 2)).catch(() => null)
+        }
+        return report
+      } catch {
+        return null
+      }
+    },
     'log:show': () => shell.showItemInFolder(logFile()),
     'log:copy': () => {
       const text = readLogTail()

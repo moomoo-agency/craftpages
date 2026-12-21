@@ -7,6 +7,7 @@ const messages: Translation['app'] = {
   viewComponents: 'Parti condivise',
   viewMedia: 'Media',
   viewSeo: 'SEO',
+  viewTasks: 'Attività',
   viewSearch: 'Ricerca nel sito',
   viewConsent: 'Tracciamento e consenso',
   viewForms: 'Moduli',
@@ -57,6 +58,7 @@ const messages: Translation['app'] = {
 
   projects: 'Progetti',
   addProject: 'Aggiungi progetto…',
+  addProjectMore: 'Altri modi per aggiungere un progetto',
   searchProjects: 'Cerca tra i progetti recenti',
   noMatch: 'Nessun progetto corrisponde a “{query}”.',
   noRecent: 'Ancora nessun progetto recente. Aggiungi la cartella di un sito per iniziare.',

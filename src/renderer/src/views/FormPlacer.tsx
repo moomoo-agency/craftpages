@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useT } from '../i18n'
 import Placer from './Placer'
-import type { FormsForm } from '../../../shared/types'
+import type {
+  SharedPlacement, FormsForm } from '../../../shared/types'
 
 interface Props {
   form: FormsForm
   domain: string
   pages: string[]
-  onDone: (result: { path: string; historyId: string }) => void
+  onDone: (result: { path: string; historyId: string; shared: SharedPlacement | null }) => void
   onCancel: () => void
 }
 

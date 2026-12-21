@@ -171,7 +171,7 @@ export default function LanguagesSection({
             </button>
           </Notice>
         )}
-        {!editing && !state.detected && <Explainer>{t('languages.oneLanguage')}</Explainer>}
+        {!editing && !state.detected && <Explainer fixed>{t('languages.oneLanguage')}</Explainer>}
 
         {editing && (
           <table className="list languages__table">
@@ -272,7 +272,7 @@ export default function LanguagesSection({
             {t('languages.add')}
           </button>
         </div>
-        {editing && !saved && <Explainer>{t('languages.rootNote')}</Explainer>}
+        {editing && !saved && <Explainer fixed>{t('languages.rootNote')}</Explainer>}
         {leftBehind.map((language) => (
           <Notice key={language.code} kind="warning">
             {t('languages.leftBehind', {
@@ -336,7 +336,7 @@ export default function LanguagesSection({
               </div>
             ))}
             {state.unmanaged.length > 0 && (
-              <Explainer>
+              <Explainer fixed>
                 {t('languages.unmanaged', {
                   count: state.unmanaged.length,
                   folders: [
@@ -407,7 +407,7 @@ export default function LanguagesSection({
               </div>
             )}
             {!hasBaseUrl && state.groups.length > 0 && (
-              <Explainer>{t('languages.needsBaseUrl')}</Explainer>
+              <Explainer fixed>{t('languages.needsBaseUrl')}</Explainer>
             )}
           </>
         )}

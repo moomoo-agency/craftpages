@@ -3,6 +3,8 @@ import type { Msg } from '../types'
 /** Words used all over the app. View-specific text lives in its own namespace. */
 export default {
   stampOn: 'On',
+  explainerFold: 'Got it',
+  explainerShow: 'More',
   stampOff: 'Off',
   stampSetup: 'Needs setup',
   stampImprove: 'To improve',

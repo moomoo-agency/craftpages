@@ -18,6 +18,7 @@ import {
   type Patch
 } from './html/dom'
 import { pageComponents } from './html/components'
+import { lazyPage } from './html/pages'
 import { follow, pathFrom, resolveLocator } from './html/locator'
 import { BODY_END, BODY_START, EXCERPT_META, POST_META } from './posts'
 import { urlOfPage } from './seo-site'
@@ -96,15 +97,39 @@ interface Page {
 }
 
 /** Pages that get published (the index must not reveal pages kept off the site). */
+/** The site's published pages, with their documents parsed on demand. */
 async function htmlPages(root: string): Promise<Page[]> {
   const site = await getSiteSettings(root)
   const files = (await pageFiles(root, site)).filter((file) => isPublished(site, file.path))
-  return Promise.all(
-    files.map(async (file) => {
-      const source = await readFile(join(root, file.path), 'utf8')
-      return { path: file.path, source, document: parseWithLocations(source) }
-    })
+  const out: Page[] = []
+  for (let i = 0; i < files.length; i += 16) {
+    const batch = files.slice(i, i + 16)
+    const sources = await Promise.all(batch.map((file) => readFile(join(root, file.path), 'utf8')))
+    batch.forEach((file, j) => out.push(lazyPage(file.path, sources[j])))
+  }
+  return out
+}
+
+/**
+ * Reads the site's pages a few at a time and hands each one to `use`. A page's document is
+ * dropped once `use` returns: a large site (400 pages of 400 KB) parsed at once ran out of memory.
+ */
+async function eachPage<T>(root: string, use: (page: Page) => T, only?: Set<string>): Promise<T[]> {
+  const site = await getSiteSettings(root)
+  const files = (await pageFiles(root, site)).filter(
+    (file) => isPublished(site, file.path) && (!only || only.has(file.path))
   )
+  const out: T[] = []
+  for (let i = 0; i < files.length; i += 4) {
+    const batch = await Promise.all(
+      files.slice(i, i + 4).map(async (file) => {
+        const source = await readFile(join(root, file.path), 'utf8')
+        return use({ path: file.path, source, document: parseWithLocations(source) })
+      })
+    )
+    out.push(...batch)
+  }
+  return out
 }
 
 const headOf = (document: Document): Element | null => find(document, (e) => e.tagName === 'head')
@@ -217,26 +242,16 @@ const NAV_CLASS = /(^|[\s_-])(breadcrumbs?|pagination|pager|post-nav|skip-link)(
 /** "← Blog", "Older posts →", "« Back"… */
 const ARROW_LINK = /^[←→‹›«»⟵⟶↩⤺<>]|[←→‹›«»⟵⟶>]$/
 
-function noiseOf(pages: { page: Page; kind: Kind }[], listPath: string): Noise {
+function noiseOf(pages: PageFacts[], listPath: string): Noise {
   const counts = new Map<string, number>()
   const posts = new Set<string>()
   const titles = new Map<string, string>()
-  for (const { page, kind } of pages) {
-    const seen = new Set<string>()
-    walk(page.document, (e) => {
-      if (e.tagName !== 'a') return
-      const text = key(spacedText(e))
-      if (text && text.length <= 80) seen.add(text)
-    })
-    for (const text of seen) counts.set(text, (counts.get(text) ?? 0) + 1)
-    if (kind === 'post') {
-      const title = key(metaContent(page.document, 'property', 'og:title'))
+  for (const page of pages) {
+    for (const text of page.links) counts.set(text, (counts.get(text) ?? 0) + 1)
+    if (page.kind === 'post') {
+      const title = key(page.ogTitle)
       if (title) titles.set(title, urlOfPage(page.path))
-      for (const value of [
-        metaContent(page.document, 'property', 'og:title'),
-        metaContent(page.document, 'name', 'description'),
-        metaContent(page.document, 'name', EXCERPT_META)
-      ]) {
+      for (const value of page.postValues) {
         if (value && value !== 'auto') posts.add(key(value))
       }
     }
@@ -393,18 +408,54 @@ export async function buildIndexes(
   root: string
 ): Promise<{ file: string; code: string; json: string; pages: number }[]> {
   const site = await getSiteSettings(root)
-  const all = await htmlPages(root)
-  if (site.languages.length < 2) return [{ file: INDEX, code: '', ...indexOf(all, site) }]
-  return site.languages.map((language) => {
-    const own = all.filter(
-      (page) => (languageOfPath(page.path, site.languages)?.code ?? '') === language.code
-    )
-    return {
-      file: indexFile(language),
-      code: language.code,
-      ...indexOf(own, siteForLanguage(site, language.code))
-    }
+  const languageOf = (path: string): string => languageOfPath(path, site.languages)?.code ?? ''
+  // First pass: the small facts of every page (kind, title, links for the noise).
+  const facts = await eachPage(root, (page) => factsOf(page, site.languages.length < 2 ? site : siteForLanguage(site, languageOf(page.path))))
+  if (site.languages.length < 2) return [{ file: INDEX, code: '', ...(await indexOf(root, facts, site)) }]
+  const out: { file: string; code: string; json: string; pages: number }[] = []
+  for (const language of site.languages) {
+    const own = facts.filter((fact) => languageOf(fact.path) === language.code)
+    out.push({ file: indexFile(language), code: language.code, ...(await indexOf(root, own, siteForLanguage(site, language.code))) })
+  }
+  return out
+}
+
+/** What the index needs from a page before its text: read in the first pass. */
+interface PageFacts {
+  path: string
+  excluded: boolean
+  kind: Kind
+  title: string
+  description: string
+  /** Short link texts on the page (repeated ones across the site are menus: noise). */
+  links: string[]
+  /** For posts: og:title, description and excerpt (cards repeating them are noise). */
+  postValues: string[]
+  ogTitle: string
+}
+
+function factsOf(page: Page, site: SiteSettings): PageFacts {
+  const kind = kindOf(page, site.blog.listPath)
+  const links = new Set<string>()
+  walk(page.document, (e) => {
+    if (e.tagName !== 'a') return
+    const text = key(spacedText(e))
+    if (text && text.length <= 80) links.add(text)
   })
+  const ogTitle = metaContent(page.document, 'property', 'og:title')
+  return {
+    path: page.path,
+    excluded: Boolean(exclusion(page)),
+    kind,
+    title: titleOf(page, site.siteName),
+    description: clean(metaContent(page.document, 'name', 'description')),
+    links: [...links],
+    postValues:
+      kind === 'post'
+        ? [ogTitle, metaContent(page.document, 'name', 'description'), metaContent(page.document, 'name', EXCERPT_META)]
+        : [],
+    ogTitle
+  }
 }
 
 /** Where a language's index goes: the root one keeps search-index.json. */
@@ -416,25 +467,36 @@ export async function buildIndex(root: string): Promise<{ json: string; pages: n
   return indexes.find((index) => index.file === INDEX) ?? indexes[0]
 }
 
-function indexOf(all: Page[], site: SiteSettings): { json: string; pages: number } {
+async function indexOf(root: string, all: PageFacts[], site: SiteSettings): Promise<{ json: string; pages: number }> {
   const listPath = site.blog.listPath
   const pages = all
-    .filter((page) => !exclusion(page))
-    .map((page) => ({ page, kind: kindOf(page, listPath) }))
+    .filter((page) => !page.excluded)
     // Page 2, 3… of a list only repeat posts that are found on their own.
     .filter(({ kind }) => kind !== 'paged')
   const noise = noiseOf(pages, listPath)
-  const entries: IndexPage[] = pages.map(({ page, kind }) => {
-    let title = titleOf(page, site.siteName)
+  // Second pass: each page's text, now that the noise is known.
+  const kinds = new Map(pages.map((page) => [page.path, page.kind]))
+  const sections = new Map(
+    await eachPage(
+      root,
+      (page) => {
+        const kind = kinds.get(page.path)!
+        return [page.path, kind === 'archive' ? [] : sectionsOf(page.document, kind, noise)] as const
+      },
+      new Set(pages.filter((page) => page.kind !== 'archive').map((page) => page.path))
+    )
+  )
+  const entries: IndexPage[] = pages.map((page) => {
+    let title = page.title
     // A tag or category page is one link to its archive, by name: "Static sites", not "Blog: Static sites".
     const prefix = `${site.blog.title}: `
-    if (kind === 'archive' && title.startsWith(prefix)) title = title.slice(prefix.length)
+    if (page.kind === 'archive' && title.startsWith(prefix)) title = title.slice(prefix.length)
     return {
       u: urlOfPage(page.path, site),
       t: title,
-      d: kind === 'archive' ? '' : clean(metaContent(page.document, 'name', 'description')),
+      d: page.kind === 'archive' ? '' : page.description,
       c: '',
-      s: kind === 'archive' ? [] : sectionsOf(page.document, kind, noise)
+      s: sections.get(page.path) ?? []
     }
   })
   // Where a page sits: the titles of its parent pages, e.g. "Blog".
@@ -665,11 +727,9 @@ const isOurIcon = (e: Element): boolean =>
 
 export async function searchState(root: string): Promise<SearchState> {
   const site = await getSiteSettings(root)
-  const pages = await htmlPages(root)
-  const withScript = pages.find((page) => loaderScript(page.document))
-  let icon: SearchIconOptions | null = null
-  const states = pages.map((page): SearchPageState => {
+  const pages = await eachPage(root, (page) => {
     let triggers = 0
+    let icon: SearchIconOptions | null = null
     walk(page.document, (e) => {
       if (attr(e, TRIGGER_ATTR) !== undefined) {
         triggers++
@@ -677,15 +737,20 @@ export async function searchState(root: string): Promise<SearchState> {
       }
       return true
     })
-    return {
+    const loader = loaderScript(page.document)
+    const state: SearchPageState = {
       path: page.path,
       url: urlOfPage(page.path, site),
       title: titleOf(page, site.siteName),
-      script: Boolean(loaderScript(page.document)),
+      script: Boolean(loader),
       excluded: exclusion(page),
       triggers
     }
+    return { state, icon: icon as SearchIconOptions | null, box: loader ? readBox(loader) : null }
   })
+  const withScript = pages.find((page) => page.box)
+  const icon = pages.find((page) => page.icon)?.icon ?? null
+  const states = pages.map((page) => page.state)
   const index = await readText(root, INDEX)
   let indexed = 0
   try {
@@ -695,7 +760,7 @@ export async function searchState(root: string): Promise<SearchState> {
   }
   return {
     enabled: Boolean(withScript),
-    box: readBox(withScript ? loaderScript(withScript.document) : null),
+    box: withScript?.box ?? readBox(null),
     icon: icon ?? { ...DEFAULT_ICON },
     icons: Object.entries(SEARCH_ICONS).map(([id, { label }]) => ({
       id,
@@ -870,13 +935,14 @@ export async function placeIcon(
   const enable = Boolean(enableWith) && (await readText(root, LOADER)) === null
   const home = pages.find((page) => page.path === path)
   if (!home) throw new Error(`${path} not found`)
-  const target = resolveLocator(home.document, locator)
+  const homeDocument = home.document
+  const target = resolveLocator(homeDocument, locator)
   if (!target) throw new Error('The picked element is no longer on the page. Pick it again.')
 
   // The shared block the element sits in, and the way down to it.
   let shared: { signature: string; path: number[] } | null = null
   if (scope === 'all') {
-    const blocks = pageComponents(home.document)
+    const blocks = pageComponents(homeDocument)
     for (
       let node: Element | null = target;
       node && !shared;
@@ -894,16 +960,7 @@ export async function placeIcon(
 
   const patches = new Map<string, Patch[]>()
   const skipped: SearchChange['skipped'] = []
-  const targets: { page: Page; element: Element }[] = [{ page: home, element: target }]
-  if (shared) {
-    for (const page of pages) {
-      if (page === home) continue
-      const block = pageComponents(page.document).get(shared.signature)
-      const element = block && follow(block, shared.path)
-      if (element && element.tagName === target.tagName) targets.push({ page, element })
-    }
-  }
-  for (const { page, element } of targets) {
+  const place = (page: Page, element: Element): void => {
     const at = insertAt(element, position)
     if (at === null) {
       skipped.push({
@@ -914,6 +971,16 @@ export async function placeIcon(
       skipped.push({ path: page.path, reason: 'Already has a search icon there.' })
     } else {
       addPatch(patches, page.path, { start: at, end: at, text: markup })
+    }
+  }
+  place(home, target)
+  if (shared) {
+    for (const page of pages) {
+      if (page === home) continue
+      // Placed right away: the page's document may be dropped after the next pages.
+      const block = pageComponents(page.document).get(shared.signature)
+      const element = block && follow(block, shared.path)
+      if (element && element.tagName === target.tagName) place(page, element)
     }
   }
   if (enable) {

@@ -4,6 +4,7 @@
 
 - [[Installing]]
 - [[Your site folder]]
+- [[Moving from WordPress]]
 - [[Setting up Cloudflare]]
 - [[Publishing to a web host]]
 - [[Publishing]]

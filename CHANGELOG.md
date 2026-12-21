@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.8.0 (2026-12-21)
+
+- **Import from WordPress.** **Add project ▾ → Import from WordPress…** opens the zip from the
+  new **CraftPages Export** plugin (WordPress 6.6+, Tools → Export to CraftPages, or
+  `wp craftpages export`; released on GitHub as `craftpages-export-v*`; the import screen links
+  to craftpages.app/download/craftpages-export.zip). The site goes into a new folder
+  (name and location asked first), with a progress bar for each step.
+  - Every page keeps the HTML WordPress made. Links to the old address (also escaped ones in
+    inline JSON) become site paths; feed and REST API links, the emoji script and `?ver=` on
+    the site's own files are removed.
+  - Posts become blog posts at their old address in the theme's post layout; drafts stay
+    drafts; private and protected posts are left out. Posts with shortcodes or dynamic blocks
+    keep WordPress's HTML and are listed to check.
+  - Public custom post types become collections with their custom fields (ACF, Meta Box,
+    Pods, registered meta): repeaters as lists, image IDs as images, entry IDs as links. The
+    archive's cards are linked to the collection. Entry pages when the addresses follow one
+    pattern and the content is in the fields; block-built entry pages stay pages.
+  - A report: what came over (blog, collections with their fields), and what worked through
+    the server, with buttons: Site search for the search box, Forms (one item per form, named
+    by its popup or heading), images on other sites. Shops, login links and scripts calling
+    admin-ajax or the REST API are listed. Kept in `.sitecms/wordpress/report.json`.
+- **Tasks:** a to-do list per project (sidebar → Content → Tasks, `.sitecms/tasks.json`).
+  Imports add their steps, with a button to where each is done.
+- **Files still on other sites** (Media): one row per host; download in batches of 25 with
+  stop and resume; pages, drafts and collections then point at the saved copies.
+- **A form placed in a shared part** (a footer, a popup) goes to every page with the same
+  element, in one save; pages with another version or unsaved edits are listed.
+- **Back arrow** returns to the previous screen everywhere (also ⌘[ / Ctrl+[); the sidebar
+  starts a new trail.
+- **Shared parts:** variant page lists fold, show titles and addresses, and can be searched.
+- **Large sites (hundreds of pages):** Tracking & consent, Favicon, Site details, the
+  language switcher and Site search read pages a few at a time instead of all at once (they
+  ran out of memory). Posts, blog layout candidates, Site details, shared parts and publish
+  hashes are cached in `.sitecms/cache/`; Tracking, Consent and Favicon keep their last
+  result until a file or setting changes. Shared-part saves on 400 pages: 63 s / 3.7 GB →
+  25 s / 1.2 GB. The file watcher waits for the app's own writes and downloads.
+- **Info notices fold:** "Got it" folds an explanation to one line (remembered), "More"
+  opens it. Notices about the current state stay open.
+- **"Needs setup"** only where a feature can't work without it; optional sections (base URL,
+  deploy connections) no longer show it; required fields carry a "required" mark.
+
 ## 1.7.0 (2026-12-08)
 
 - **Collections: lists you fill in like a form.** Right-click a card in a repeating list

@@ -2,6 +2,7 @@ import type { Translation } from '../types'
 
 const messages: Translation['pages'] = {
   backToPages: 'Torna alle pagine',
+  backTo: 'Torna a {view}',
   modeLabel: 'Modalità dell’editor',
   modeEdit: 'Modifica',
   modeEditTip: 'Fai clic sul testo della pagina per modificarlo',

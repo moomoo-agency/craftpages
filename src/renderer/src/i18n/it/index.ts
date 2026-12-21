@@ -23,6 +23,8 @@ import consent from './consent'
 import tracking from './tracking'
 import tools from './tools'
 import collections from './collections'
+import wordpress from './wordpress'
+import tasks from './tasks'
 import type { Translation } from '../types'
 
 export const it: Translation = {
@@ -50,5 +52,7 @@ export const it: Translation = {
   consent,
   tracking,
   tools,
-  collections
+  collections,
+  wordpress,
+  tasks
 }

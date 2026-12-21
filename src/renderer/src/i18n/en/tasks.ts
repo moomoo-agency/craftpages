@@ -1,0 +1,35 @@
+import type { Msg } from '../types'
+
+/** Tasks: the project's to-do list (own tasks and ones the app suggests). */
+export default {
+  title: 'Tasks',
+  noProject: 'Open a project to see its tasks.',
+  todoTitle: 'To do',
+  todoIntro: 'What is left to do on this site. Tick a task when it’s done.',
+  doneTitle: 'Done',
+  add: 'Add',
+  addPlaceholder: 'Add a task…',
+  addLabel: 'New task',
+  empty: 'Nothing to do. Add a task above.',
+  allDone: 'All done.',
+  noDone: 'Finished tasks show here.',
+  markDone: 'Mark “{title}” as done',
+  markOpen: 'Mark “{title}” as not done',
+  edit: 'Edit',
+  editLabel: 'Edit “{title}”',
+  delete: 'Delete',
+  deleteLabel: 'Delete “{title}”',
+  save: 'Save',
+  cancel: 'Cancel',
+  titleLabel: 'Task',
+  noteLabel: 'Note',
+  notePlaceholder: 'Details, links, who does it…',
+  fromWordPress: 'WordPress import',
+  doneAt: 'Done {date}',
+  openCount: { one: '{count} task to do', other: '{count} tasks to do' } satisfies Msg,
+  clearDone: 'Remove done tasks',
+  importTitle: 'Imported from WordPress',
+  importText: 'From {address} on {date}.',
+  importReport: 'See the import report',
+  reportTitle: 'WordPress import report'
+}

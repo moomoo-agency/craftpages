@@ -4,6 +4,18 @@ import type { SiteSettings } from '../shared/types'
 /** Site addresses ↔ files, the way static hosts serve them. */
 
 /**
+ * decodeURI that doesn't throw: an address with a broken escape (%E0 from an old Latin-1 file
+ * name, a stray %) stays as written.
+ */
+export function safeDecodeURI(text: string): string {
+  try {
+    return decodeURI(text)
+  } catch {
+    return text
+  }
+}
+
+/**
  * Site path of a page file: about/index.html → /about/, contact.html → /contact.
  * With the site's settings, a site published to a web host keeps the extension
  * (contact.html → /contact.html): Apache and nginx serve the file by its name, and
@@ -35,7 +47,7 @@ export function resolveLink(
   if (!pathPart) return { path: fromPath, hash } // same-page anchor
   const base = posix.dirname('/' + fromPath)
   const absolute = pathPart.startsWith('/') ? pathPart : posix.join(base, pathPart)
-  return { path: decodeURI(posix.normalize(absolute)).replace(/^\/+/, ''), hash }
+  return { path: safeDecodeURI(posix.normalize(absolute)).replace(/^\/+/, ''), hash }
 }
 
 /** The file a site path is served from (Cloudflare Pages rules), or null. */

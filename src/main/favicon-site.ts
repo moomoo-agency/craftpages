@@ -1,3 +1,5 @@
+import { siteMemo } from './disk-cache'
+import { detach } from './html/pages'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import sharp from 'sharp'
@@ -46,7 +48,7 @@ async function readPages(root: string): Promise<Page[]> {
     files.map(async (file) => {
       const source = await readFile(join(root, file.path), 'utf8')
       const document = parseWithLocations(source)
-      return { path: file.path, source, head: find(document, (e) => e.tagName === 'head') }
+      return { path: file.path, source, head: detach(find(document, (e) => e.tagName === 'head')) }
     })
   )
 }
@@ -76,7 +78,11 @@ async function exists(root: string, path: string): Promise<boolean> {
   )
 }
 
-export async function faviconState(root: string): Promise<FaviconState> {
+export function faviconState(root: string): Promise<FaviconState> {
+  return siteMemo('favicon', root, () => readFaviconState(root))
+}
+
+async function readFaviconState(root: string): Promise<FaviconState> {
   const pages = await readPages(root)
   const home = pages.find((page) => page.path === 'index.html') ?? pages[0]
   const homeLinks = iconLinks(home?.head ?? null)

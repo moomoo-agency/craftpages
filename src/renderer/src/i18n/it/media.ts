@@ -2,6 +2,22 @@ import type { Translation } from '../types'
 
 const messages: Translation['media'] = {
   title: 'Immagini',
+  remoteHeading: 'File ancora su altri siti',
+  remoteIntro: 'Le pagine caricano questi file da altri siti. Scaricali nel sito, così non dipende da quei siti. I download grandi vanno a gruppi di 25: fermali quando vuoi e riprendi dopo.',
+  remoteFiles: { one: '{n} file', other: '{n} file' },
+  remoteUses: { one: 'usato una volta', other: 'usati {n} volte' },
+  remoteDownload: 'Scarica',
+  remoteResume: 'Riprendi il download',
+  remoteRetry: 'Riprova quelli non riusciti',
+  remoteStop: 'Ferma',
+  remoteProgressLabel: 'Download da {host}',
+  remoteProgress: '{done} di {total} file ({percent}%)',
+  remoteRewriting: 'Collego le pagine ai file salvati…',
+  remoteFailed: { one: '{count} non riuscito', other: '{count} non riusciti' },
+  remoteFailedList: { one: '{count} file non è stato scaricato', other: '{count} file non sono stati scaricati' },
+  remoteFinished: { one: 'Salvati nel sito. {count} file ora punta alle copie.', other: 'Salvati nel sito. {count} file ora puntano alle copie.' },
+  remoteDrafts: { one: '{count} pagina con modifiche non salvate è stata esclusa: salvala e scarica di nuovo.', other: '{count} pagine con modifiche non salvate sono state escluse: salvale e scarica di nuovo.' },
+  remoteStopped: 'Fermato. Quello che è stato scaricato resta ed è collegato. Riprendi quando vuoi.',
   summary: {
     one: '{count} immagine, {size} in totale.',
     other: '{count} immagini, {size} in totale.'

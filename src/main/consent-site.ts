@@ -1,3 +1,5 @@
+import { siteMemo } from './disk-cache'
+import { detach } from './html/pages'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { hasDraft } from './drafts'
@@ -259,12 +261,14 @@ async function readPages(
         }
         return true
       })
+      // Only these elements are used later: the rest of the parsed page can go.
+      found.forEach((item) => detach(item.element))
       return {
         path: file.path,
         source,
-        head: find(document, (e) => e.tagName === 'head'),
+        head: detach(find(document, (e) => e.tagName === 'head')),
         found,
-        loader
+        loader: detach(loader)
       }
     })
   )
@@ -337,7 +341,11 @@ function readBanner(pages: Page[], site: SiteSettings): ConsentBanner {
   return banner
 }
 
-export async function consentState(root: string): Promise<ConsentState> {
+export function consentState(root: string): Promise<ConsentState> {
+  return siteMemo('consent', root, () => readConsentState(root))
+}
+
+async function readConsentState(root: string): Promise<ConsentState> {
   const site = await getSiteSettings(root)
   const pages = await readPages(root, site)
   const enabled = (await readFile(resolveInWorkspace(root, CONSENT_JS)).catch(() => null)) !== null

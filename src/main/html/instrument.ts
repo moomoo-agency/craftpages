@@ -152,6 +152,15 @@ const itemKey = (element: Element): string =>
       .sort()
   ].join('.')
 
+/**
+ * WordPress post cards: each one carries its own classes (post-32, category-news,
+ * cuisine-mexican), so they never share a key. Siblings with the same tag that are all
+ * WordPress posts (a post-<id> class each) are one list all the same.
+ */
+const isWordPressPosts = (items: Element[]): boolean =>
+  new Set(items.map((item) => item.tagName)).size === 1 &&
+  items.every((item) => /(^|\s)post-\d+(\s|$)/.test(attr(item, 'class') ?? ''))
+
 /** Never lists: document structure, form controls and graphics. */
 const NOT_A_LIST = new Set([
   'html', 'head', 'body', 'select', 'datalist', 'optgroup', 'svg', 'picture', 'video', 'audio',
@@ -183,7 +192,7 @@ function findLists(document: Document, idOf: Map<Element, number>): Map<string, 
       location?.startTag &&
       location.endTag &&
       items.every((item) => item.sourceCodeLocation?.startTag && item.sourceCodeLocation.endTag) &&
-      new Set(items.map(itemKey)).size === 1 &&
+      (new Set(items.map(itemKey)).size === 1 || isWordPressPosts(items)) &&
       items.every((item) => hasContent(item, idOf))
     ) {
       const id = `L${lists.size + 1}`

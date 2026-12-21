@@ -34,11 +34,34 @@ async function exists(file: string): Promise<boolean> {
   }
 }
 
+/** Writes running now: the file watcher waits for them instead of rescanning per file. */
+let activeWrites = 0
+const writesDone = new Set<() => void>()
+
+export function writesInProgress(): boolean {
+  return activeWrites > 0
+}
+
+/** Called each time the app's own writes are all finished. */
+export function onWritesDone(listener: () => void): void {
+  writesDone.add(listener)
+}
+
 export async function writeFiles(
   root: string,
   writes: FileWrite[],
   label: string
 ): Promise<string> {
+  activeWrites++
+  try {
+    return await writeFilesNow(root, writes, label)
+  } finally {
+    activeWrites--
+    if (activeWrites === 0) writesDone.forEach((listener) => listener())
+  }
+}
+
+async function writeFilesNow(root: string, writes: FileWrite[], label: string): Promise<string> {
   const id = `${new Date().toISOString().replace(/[:.]/g, '-')}-${Math.random().toString(36).slice(2, 7)}`
   const dir = join(historyDir(root), id)
   const manifest: Manifest = { label, at: new Date().toISOString(), files: [] }

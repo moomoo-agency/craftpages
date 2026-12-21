@@ -2,9 +2,9 @@ import { createHash } from 'crypto'
 import { existsSync, mkdirSync, writeFileSync } from 'fs'
 import { mkdir, readFile, writeFile } from 'fs/promises'
 import { join } from 'path'
-import { applyPatches, attr, children, type Element } from './html/dom'
+import { applyPatches, attr, children, parseWithLocations, type Element, type Patch } from './html/dom'
 import { pageComponents, scanComponents } from './html/components'
-import { analyze, editPatches, type Analysis } from './html/instrument'
+import { analyze, changesToPatches, editPatches, type Analysis, type EditableNode } from './html/instrument'
 import { readSeo, writeSeo } from './html/seo'
 import { writeFiles } from './history'
 import { APP_DIR } from './settings'
@@ -137,6 +137,8 @@ export interface PageModel {
 }
 
 const models = new Map<string, PageModel>()
+/** Pages kept analysed: the ones being edited, not every page a shared edit reaches. */
+const MAX_MODELS = 24
 
 async function sharedGroups(root: string): Promise<Map<string, ComponentGroup>> {
   const pages = getWorkspace()?.pages.map((page) => page.path) ?? []
@@ -171,7 +173,10 @@ export async function loadModel(
     if (id) components.set(id, { element, label })
   }
   const model = { path, source, hash, sharedKey, analysis, components }
+  models.delete(path)
   models.set(path, model)
+  // A page's model is large (parsed and analysed): keep the recent ones only.
+  while (models.size > MAX_MODELS) models.delete(models.keys().next().value!)
   return model
 }
 
@@ -206,10 +211,10 @@ function follow(instance: Element, path: number[]): Element | null {
   return node ?? null
 }
 
-const inner = (model: PageModel, element: Element): string => {
+const inner = (source: string, element: Element): string => {
   const location = element.sourceCodeLocation
   if (!location?.startTag || !location.endTag) return ''
-  return model.source
+  return source
     .slice(location.startTag.endOffset, location.endTag.startOffset)
     .replace(/\s+/g, ' ')
     .trim()
@@ -219,12 +224,12 @@ const inner = (model: PageModel, element: Element): string => {
 function sameOriginal(
   from: PageModel,
   fromElement: Element,
-  to: PageModel,
+  toSource: string,
   toElement: Element,
   change: NodeChange
 ): boolean {
   if (fromElement.tagName !== toElement.tagName) return false
-  if (change.html !== undefined && inner(from, fromElement) !== inner(to, toElement)) return false
+  if (change.html !== undefined && inner(from.source, fromElement) !== inner(toSource, toElement)) return false
   for (const name of Object.keys(change.attrs ?? {})) {
     if (attr(fromElement, name) !== attr(toElement, name)) return false
   }
@@ -234,7 +239,13 @@ function sameOriginal(
 // ---------- Resolving drafts into per-file edits ----------
 
 interface PlannedFile {
-  model: PageModel
+  path: string
+  /** The file as it is; not read for pages only counted (see PlanMode). */
+  source?: string
+  /** Analysed: the edited pages and the page asked for. */
+  model?: PageModel
+  /** Other pages a shared edit reaches: the edit as text patches (no model kept). */
+  patches?: Patch[]
   changes: Map<string, NodeChange>
   /** Node id → page the edit was made on. */
   origins: Map<string, string>
@@ -248,18 +259,23 @@ interface Plan {
   stale: string[]
 }
 
-async function resolvePlan(root: string): Promise<Plan> {
+/**
+ * How much of the pages a shared edit reaches is read:
+ * - count: none (the unsaved-changes count after each edit stays fast on a large site);
+ * - light: each is parsed once and the edit kept as patches (saving);
+ * - a path: like light, but that page is analysed too (the editor shows its inherited edits).
+ */
+type PlanMode = 'count' | 'light' | { full: string }
+
+async function resolvePlan(root: string, mode: PlanMode = 'light'): Promise<Plan> {
   const groups = await sharedGroups(root)
   const plan: Plan = { files: new Map(), skipped: [], stale: [] }
-  const entry = (model: PageModel): PlannedFile => {
-    let file = plan.files.get(model.path)
-    if (!file)
-      plan.files.set(
-        model.path,
-        (file = { model, changes: new Map(), origins: new Map(), lists: {} })
-      )
+  const entry = (path: string): PlannedFile => {
+    let file = plan.files.get(path)
+    if (!file) plan.files.set(path, (file = { path, changes: new Map(), origins: new Map(), lists: {} }))
     return file
   }
+  const full = typeof mode === 'object' ? mode.full : null
 
   const valid: [string, PageDraft, PageModel][] = []
   for (const [path, draft] of drafts) {
@@ -275,16 +291,20 @@ async function resolvePlan(root: string): Promise<Plan> {
       continue
     }
     valid.push([path, draft, model])
+    const file = entry(path)
+    file.model = model
+    file.source = model.source
     // A page's own edits come first and always win over replayed ones.
     for (const change of Object.values(draft.changes)) {
-      entry(model).changes.set(change.id, change)
-      entry(model).origins.set(change.id, path)
+      file.changes.set(change.id, change)
+      file.origins.set(change.id, path)
     }
-    if (draft.seo) entry(model).seo = draft.seo
-    if (draft.lists && Object.keys(draft.lists).length) entry(model).lists = draft.lists
+    if (draft.seo) file.seo = draft.seo
+    if (draft.lists && Object.keys(draft.lists).length) file.lists = draft.lists
   }
 
-  const skipped = new Map<string, SkippedChange>()
+  // The shared edits, by the pages they reach.
+  const reach = new Map<string, { id: string; route: number[]; change: NodeChange; from: PageModel; element: Element; origin: string }[]>()
   for (const [path, draft, model] of valid) {
     for (const change of Object.values(draft.changes)) {
       const node = model.analysis.nodes.get(Number(change.id))
@@ -292,35 +312,85 @@ async function resolvePlan(root: string): Promise<Plan> {
       if (!node || !found) continue
       const [id, instance] = found
       if ((draft.scopes[id] ?? 'all') === 'page') continue
-      const group = groups.get(id)
       const route = pathWithin(instance, node.element)
-      for (const other of group?.pages ?? []) {
+      for (const other of groups.get(id)?.pages ?? []) {
         if (other === path) continue
-        const target = await loadModel(root, other, groups)
-        const targetInstance = target.components.get(id)?.element
-        const targetElement = targetInstance && follow(targetInstance, route)
-        const targetId = targetElement && target.analysis.idOf.get(targetElement)
-        if (
-          !targetElement ||
-          !targetId ||
-          !sameOriginal(model, node.element, target, targetElement, change)
-        ) {
-          const key = `${other}|${id}|${path}`
-          skipped.set(key, { page: other, component: group!.label, from: path })
-          continue
-        }
-        const file = entry(target)
-        if (file.changes.has(String(targetId))) continue
-        file.changes.set(String(targetId), { ...change, id: String(targetId) })
-        file.origins.set(String(targetId), path)
+        const list = reach.get(other) ?? []
+        list.push({ id, route, change, from: model, element: node.element, origin: path })
+        reach.set(other, list)
       }
     }
+  }
+
+  const skipped = new Map<string, SkippedChange>()
+  const skip = (page: string, id: string, from: string): void => {
+    skipped.set(`${page}|${id}|${from}`, { page, component: groups.get(id)!.label, from })
+  }
+  for (const [other, edits] of reach) {
+    const file = entry(other)
+    // Counted only (a page asked for needs no other page's text): checked for real on save.
+    if ((mode === 'count' || full) && !file.model && other !== full) {
+      edits.forEach((edit, i) => {
+        if (!file.origins.has(`~${i}`)) file.origins.set(`~${i}`, edit.origin)
+      })
+      continue
+    }
+    if (file.model || other === full) {
+      // Analysed: the edit gets this page's own node id.
+      const target = file.model ?? (await loadModel(root, other, groups))
+      file.model = target
+      file.source = target.source
+      for (const edit of edits) {
+        const targetInstance = target.components.get(edit.id)?.element
+        const targetElement = targetInstance && follow(targetInstance, edit.route)
+        const targetId = targetElement && target.analysis.idOf.get(targetElement)
+        if (!targetElement || !targetId || !sameOriginal(edit.from, edit.element, target.source, targetElement, edit.change)) {
+          skip(other, edit.id, edit.origin)
+          continue
+        }
+        if (file.changes.has(String(targetId))) continue
+        file.changes.set(String(targetId), { ...edit.change, id: String(targetId) })
+        file.origins.set(String(targetId), edit.origin)
+      }
+      continue
+    }
+    // Light: parse, turn the edits into patches, drop the parsed page.
+    let source: string
+    try {
+      source = await readFile(resolveInWorkspace(root, other), 'utf8')
+    } catch {
+      continue
+    }
+    const document = parseWithLocations(source)
+    const instances = pageComponents(document)
+    const nodes = new Map<number, EditableNode>()
+    const changes: NodeChange[] = []
+    const seen = new Set<Element>()
+    for (const edit of edits) {
+      const label = groups.get(edit.id)!.label
+      const targetInstance = instances.get(label)
+      const targetElement = targetInstance && follow(targetInstance, edit.route)
+      if (!targetElement || !sameOriginal(edit.from, edit.element, source, targetElement, edit.change)) {
+        skip(other, edit.id, edit.origin)
+        continue
+      }
+      if (seen.has(targetElement)) continue
+      seen.add(targetElement)
+      const key = nodes.size + 1
+      nodes.set(key, { id: key, kind: edit.change.html !== undefined ? 'text' : 'image', element: targetElement })
+      changes.push({ ...edit.change, id: String(key) })
+      file.changes.set(`~${key}`, edit.change)
+      file.origins.set(`~${key}`, edit.origin)
+    }
+    file.source = source
+    file.patches = changesToPatches(source, nodes, changes)
   }
   plan.skipped = [...skipped.values()]
   return plan
 }
 
 function render(file: PlannedFile): string {
+  if (!file.model) return applyPatches(file.source ?? '', file.patches ?? [])
   const { source, analysis } = file.model
   let next = applyPatches(
     source,
@@ -334,15 +404,15 @@ function render(file: PlannedFile): string {
 
 export async function draftState(): Promise<DraftState> {
   if (!draftsRoot) return { pages: [], stale: [] }
-  const plan = await resolvePlan(draftsRoot)
+  const plan = await resolvePlan(draftsRoot, 'count')
   const pages = [...plan.files.values()].map((file) => {
     const origins = [...file.origins.values()]
     return {
-      path: file.model.path,
+      path: file.path,
       own:
-        origins.filter((origin) => origin === file.model.path).length +
+        origins.filter((origin) => origin === file.path).length +
         Object.keys(file.lists).length,
-      inherited: origins.filter((origin) => origin !== file.model.path).length,
+      inherited: origins.filter((origin) => origin !== file.path).length,
       seo: Boolean(file.seo)
     }
   })
@@ -373,7 +443,7 @@ export async function draftView(path: string): Promise<DraftView> {
     warning =
       'This page changed on disk since your last unsaved edits, so those edits were discarded.'
   }
-  const plan = await resolvePlan(root)
+  const plan = await resolvePlan(root, { full: path })
   const file = plan.files.get(path)
   const own: NodeChange[] = []
   const inherited: NodeChange[] = []
@@ -498,7 +568,7 @@ export async function saveAll(): Promise<SaveResult> {
   const root = requireDraftsRoot()
   const plan = await resolvePlan(root)
   const writes = [...plan.files.values()]
-    .map((file) => ({ path: file.model.path, content: render(file), source: file.model.source }))
+    .map((file) => ({ path: file.path, content: render(file), source: file.source }))
     .filter((write) => write.content !== write.source)
   const historyId = writes.length
     ? await writeFiles(
@@ -531,7 +601,7 @@ export async function takeDrafts(): Promise<TakenDrafts> {
   const root = requireDraftsRoot()
   const plan = await resolvePlan(root)
   const files = [...plan.files.values()]
-    .map((file) => ({ path: file.model.path, before: file.model.source, after: render(file) }))
+    .map((file) => ({ path: file.path, before: file.source ?? '', after: render(file) }))
     .filter((file) => file.after !== file.before)
   if (!files.length) throw new Error('There are no unsaved page edits to schedule.')
   const taken = Object.fromEntries(drafts)
@@ -571,6 +641,6 @@ export function refreshDraftState(): void {
 /** The page as it will be after saving, or `null` when it has no pending edits. */
 export async function renderWithDrafts(path: string): Promise<string | null> {
   if (!draftsRoot || drafts.size === 0) return null
-  const file = (await resolvePlan(draftsRoot)).files.get(path)
+  const file = (await resolvePlan(draftsRoot, { full: path })).files.get(path)
   return file ? render(file) : null
 }

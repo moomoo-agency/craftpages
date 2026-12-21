@@ -14,6 +14,8 @@ export default {
   variants: { one: '{count} variant', other: '{count} variants' } satisfies Msg,
   variant: 'Variant {n}',
   openPage: 'Open {page} in the editor',
+  searchPages: 'Search these pages by title or address',
+  noPagesFound: 'No page matches.',
   textLabel: 'Text in this part',
   noText: 'No text: only images, icons or links without words.',
   usedOn: 'Appears on',

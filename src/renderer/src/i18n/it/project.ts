@@ -8,7 +8,7 @@ const messages: Translation['project'] = {
   siteDescription: 'Salvate insieme al sito in {path}.',
   siteName: 'Nome del sito',
   baseUrl: 'URL di base',
-  baseUrlHint: 'Usato per i link canonici, la sitemap e l’RSS.',
+  baseUrlHint: 'Facoltativo. L’indirizzo del sito, es. https://example.com. Serve per i link canonici, la sitemap, l’RSS e le anteprime dei link.',
   language: 'Lingua',
   languageHint: 'Codice lingua, ad es. en, en-US, it, uk.',
   images: 'Immagini',

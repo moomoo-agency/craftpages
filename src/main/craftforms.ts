@@ -29,6 +29,7 @@ import {
   type Document,
   type Element
 } from './html/dom'
+import { sharedCopies } from './html/shared-copies'
 import { insertPatch } from './html/insert'
 import { pageForms } from './html/page-forms'
 import {
@@ -55,6 +56,7 @@ import type {
   MakeFormResult,
   PageForm,
   PageFormField,
+  SharedPlacement,
   SiteSettings
 } from '../shared/types'
 
@@ -614,23 +616,38 @@ export async function insertForm(
   position: FormPosition,
   formId: string,
   domain: string
-): Promise<{ path: string; key: string; historyId: string }> {
+): Promise<{ path: string; key: string; historyId: string; shared: SharedPlacement | null }> {
   if (hasDraft(path)) throw new Error('This page has unsaved edits: save or discard them first.')
   const source = await readFile(join(root, path), 'utf8')
   const place = insertPatch(source, locator, position)
 
   const { key } = await ensureFormEmbed(root, formId, domain)
   const { loaderUrl } = await formsList(root)
-  const loaded = [...source.matchAll(LOADER_SRC)].some((match) => match[1] === loaderUrl)
-  const snippet = loaded ? embedDiv(key) : embedSnippet(key, loaderUrl)
-  const content = applyPatches(source, [place(snippet)])
+  // Each page gets the loader only if it doesn't load it already.
+  const snippetFor = (text: string): string =>
+    [...text.matchAll(LOADER_SRC)].some((match) => match[1] === loaderUrl)
+      ? embedDiv(key)
+      : embedSnippet(key, loaderUrl)
+  const patch = place(snippetFor(source))
+  const content = applyPatches(source, [patch])
+  // Inside a shared part (a footer, a popup in it): the same form on every page with that part.
+  const copies = await sharedCopies(root, path, source, patch, (other) => place(snippetFor(other)).text)
   const historyId = await writeFiles(
     root,
-    [{ path, content }],
+    [{ path, content }, ...copies.writes],
     position === 'replace' ? 'Forms: form replaced' : 'Forms: form inserted'
   )
-  return { path, key, historyId }
+  return {
+    path,
+    key,
+    historyId,
+    shared: copies.part
+      ? { part: copies.part, pages: copies.writes.length, skipped: copies.skipped.map((s) => s.path) }
+      : null
+  }
 }
+
+
 
 // ---------- Editing embeds (any source) ----------
 
@@ -1306,6 +1323,7 @@ export async function placeCraftForm(
       created: !choice.formId,
       editUrl,
       historyId: result.historyId,
+      shared: result.shared,
       domain,
       skipped,
       workspaceUrl: `${(await withToken(root)).account.service}/open?to=forms`

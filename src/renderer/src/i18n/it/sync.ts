@@ -98,6 +98,7 @@ const messages: Translation['sync'] = {
     'Aperta anche su {names}. Salva spesso e sincronizza, così le modifiche non si scontrano.',
   openThere: 'Aperta ora su {device}',
   getButton: 'Da un altro computer…',
+  getHint: 'Scarica un progetto sincronizzato su un altro computer',
   getIntro:
     'Prendi un progetto che un altro computer sincronizza: scegli dove sono i suoi dati, poi scaricalo in una cartella vuota qui.',
   find: 'Trova progetti',

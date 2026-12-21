@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Icon, chevronDown } from '@wordpress/icons'
 import { Notice } from './Field'
 import GetFromSync from './GetFromSync'
+import MenuButton from './MenuButton'
+import WordPressImport from './WordPressImport'
 import Modal from './Modal'
 import { useT } from '../i18n'
 import { errorMessage, formatAgo } from '../lib/api'
@@ -9,6 +12,7 @@ import type { RecentProjectView, Workspace } from '../../../shared/types'
 interface Props {
   current: Workspace | null
   onOpened: (workspace: Workspace) => void
+  onOpenTasks?: () => void
   onClose: () => void
 }
 
@@ -21,12 +25,13 @@ const tidy = (path: string): string =>
  * deleted are left out; each project keeps its own unsaved drafts and deploy
  * settings, so switching needs no saving.
  */
-export default function ProjectsModal({ current, onOpened, onClose }: Props): React.JSX.Element {
+export default function ProjectsModal({ current, onOpened, onOpenTasks, onClose }: Props): React.JSX.Element {
   const t = useT()
   const [projects, setProjects] = useState<RecentProjectView[] | null>(null)
   const [query, setQuery] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [fromSync, setFromSync] = useState(false)
+  const [fromWordPress, setFromWordPress] = useState(false)
 
   const load = (): Promise<void> =>
     window.api.listRecentProjects().then(setProjects, (e) => setError(errorMessage(e)))
@@ -58,16 +63,40 @@ export default function ProjectsModal({ current, onOpened, onClose }: Props): Re
     <Modal label={t('app.projects')} className="modal--narrow" onClose={onClose}>
       <header className="modal__head">
         <h2>{t('app.projects')}</h2>
-        <span className="add-menu">
-          <button className="btn" onClick={() => setFromSync((v) => !v)} aria-pressed={fromSync}>
-            {t('sync.getButton')}
-          </button>
+        {/* One main action; the rarer ways to start a project sit in its menu. */}
+        <span className="split-button">
           <button className="btn btn--primary" onClick={openFolder}>
             {t('app.addProject')}
           </button>
+          <MenuButton
+            label={t('app.addProjectMore')}
+            className="btn btn--primary btn--icon split-button__more"
+            items={[
+              {
+                label: t('wordpress.button'),
+                hint: t('wordpress.menuHint'),
+                onSelect: () => {
+                  setFromWordPress(true)
+                  setFromSync(false)
+                }
+              },
+              {
+                label: t('sync.getButton'),
+                hint: t('sync.getHint'),
+                onSelect: () => {
+                  setFromSync(true)
+                  setFromWordPress(false)
+                }
+              }
+            ]}
+          >
+            <Icon icon={chevronDown} size={20} />
+          </MenuButton>
         </span>
       </header>
-      {fromSync ? (
+      {fromWordPress ? (
+        <WordPressImport onOpened={onOpened} onOpenTasks={onOpenTasks} onCancel={() => setFromWordPress(false)} />
+      ) : fromSync ? (
         <GetFromSync onOpened={onOpened} onCancel={() => setFromSync(false)} />
       ) : (
         <>

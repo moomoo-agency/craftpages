@@ -167,6 +167,8 @@ export default {
     'This uses your last free website: from then on, this account’s forms only load on {domain}. Continue?',
   confirmYes: 'Continue',
   inserted: '“{form}” was added to {page}.',
+  sharedPlaced: { one: 'It sits in the shared part {part}, so it was also placed on {count} more page with that part.', other: 'It sits in the shared part {part}, so it was also placed on {count} more pages with that part.' } satisfies Msg,
+  sharedSkipped: { one: '{count} page has another version of this part (or unsaved edits): place the form there too.', other: '{count} pages have another version of this part (or unsaved edits): place the form there too.' } satisfies Msg,
   onSiteTitle: 'Forms on this site',
   onSiteHint: 'Every CraftForms embed on the site’s pages, also ones pasted by hand.',
   onSiteEmpty: 'No forms on the site’s pages yet.',

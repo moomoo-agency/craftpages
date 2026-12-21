@@ -3,6 +3,7 @@ import type { Msg } from '../types'
 /** The page editor: toolbar, component bar, image and SEO side panels. */
 export default {
   backToPages: 'Back to pages',
+  backTo: 'Back to {view}',
   modeLabel: 'Editor mode',
   modeEdit: 'Edit',
   modeEditTip: 'Click text on the page to edit it',

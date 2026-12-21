@@ -237,7 +237,6 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
   return (
     <Section
       title={t('connections.title')}
-      state={view && view.connections.length === 0 ? 'setup' : undefined}
       description={
         view?.keychainAvailable === false
           ? t('connections.descriptionMemory')
@@ -457,7 +456,7 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
               />
             </Field>
             {!host && (
-              <Field label={t('connections.accountId')} hint={t('connections.accountIdHint')}>
+              <Field label={t('connections.accountId')} hint={t('connections.accountIdHint')} required>
                 <input
                   className="mono"
                   value={editing.accountId}
@@ -519,7 +518,7 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
           {server && (
             <>
               <div className="grid-server">
-                <Field label={t('connections.host')} hint={t('connections.hostHint')}>
+                <Field label={t('connections.host')} hint={t('connections.hostHint')} required>
                   <input
                     className="mono"
                     value={editing.host ?? ''}
@@ -542,6 +541,7 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
                   />
                 </Field>
                 <Field
+                  required
                   label={t('connections.username')}
                   hint={
                     preset ? t('connections.presetUsernameHint', { name: preset.name }) : undefined
@@ -618,6 +618,7 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
             </>
           )}
           <Field
+            required={!editing.id}
             label={t(
               api
                 ? 'connections.apiKey'
@@ -683,7 +684,7 @@ export default function Connections({ view, onChange }: Props): React.JSX.Elemen
             </span>
           </Field>
           {checked?.hostKey && (
-            <Explainer>
+            <Explainer fixed>
               {t.rich(preset ? 'connections.hostKeyPinned' : 'connections.hostKey', {
                 key: <code>{checked.hostKey}</code>,
                 name: preset?.name ?? ''

@@ -518,7 +518,7 @@ export default function BlogView({
     return (
       <div className="blog">
         <Section title={t('blog.chooseTitle')} description={t('blog.chooseDescription')}>
-          <Explainer>{status}</Explainer>
+          <Explainer fixed>{status}</Explainer>
           <div className="grid-2 template-grid">
             <CandidatePicker
               label={t('blog.postLayout')}
@@ -1353,7 +1353,7 @@ function UrlSettings({
         </span>
       </label>
       {hasPublished && changed && (
-        <Explainer>
+        <Explainer fixed>
           {t(site.deploy.target === 'server' ? 'blog.urlsMoveServer' : 'blog.urlsMove')}
         </Explainer>
       )}

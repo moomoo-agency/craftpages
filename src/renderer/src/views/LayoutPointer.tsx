@@ -613,7 +613,7 @@ export default function LayoutPointer({
           <div className="pointer__prompt">
             <strong>{t(step.prompt)}</strong>
           </div>
-          <Explainer>{t(step.help)}</Explainer>
+          <Explainer fixed>{t(step.help)}</Explainer>
         </div>
 
         {current.map((pick, i) => (

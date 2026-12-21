@@ -151,7 +151,7 @@ export default function MakeCollectionModal({
           )}
           {found && mode === 'new' && (
             <>
-              <Explainer>
+              <Explainer id="collections.makeIntro">
                 <p>{t('collections.makeIntro', { count: found.entries })}</p>
               </Explainer>
               <Field
@@ -208,7 +208,7 @@ export default function MakeCollectionModal({
           )}
           {match && fieldsOf && (
             <>
-              <Explainer>
+              <Explainer id="collections.showIntro">
                 <p>
                   {t('collections.showIntro', {
                     count: match.items,

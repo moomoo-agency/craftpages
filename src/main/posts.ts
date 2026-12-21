@@ -1,3 +1,4 @@
+import { diskCache } from './disk-cache'
 import { randomBytes } from 'crypto'
 import { readdir, readFile } from 'fs/promises'
 import { join } from 'path'
@@ -217,6 +218,11 @@ async function readLegacy(root: string): Promise<StoredPost[]> {
 }
 
 /** Every post: pages on the site, drafts, and not-yet-migrated JSON posts. Newest first. */
+/** What each page of the site holds as a post (null: not a post), by its size and date. */
+const postCache = diskCache<{ size: number; modified: number; base: string; record: PostRecord | null }>(
+  'posts'
+)
+
 export async function readPosts(root: string): Promise<StoredPost[]> {
   const site = await getSiteSettings(root)
   const found = new Map<string, StoredPost>()
@@ -226,12 +232,41 @@ export async function readPosts(root: string): Promise<StoredPost[]> {
     if (!existing || (post.live && !existing.live)) found.set(post.record.id, post)
   }
 
-  for (const file of await listFiles(root)) {
-    if (!file.path.endsWith('.html')) continue
-    const html = await readFile(join(root, file.path), 'utf8')
-    const record = parsePostPage(html, site)
-    if (record) add({ record, file: file.path, live: true, formerUrls: [] })
-  }
+  // A large site has hundreds of pages: what each holds is kept by size and date, so only
+  // changed pages are read again.
+  const cache = await postCache.entries(root)
+  const base = site.baseUrl ?? ''
+  const files = (await listFiles(root)).filter((file) => file.path.endsWith('.html'))
+  const live = new Set(files.map((file) => file.path))
+  let dirty = false
+  const records: (PostRecord | null)[] = []
+  for (const path of cache.keys())
+    if (!live.has(path)) {
+      cache.delete(path)
+      dirty = true
+    }
+  for (let i = 0; i < files.length; i += 16)
+    await Promise.all(
+      files.slice(i, i + 16).map(async (file, j) => {
+        const entry = cache.get(file.path)
+        if (!entry || entry.size !== file.bytes || entry.modified !== (file.modified ?? 0) || entry.base !== base) {
+          const html = await readFile(join(root, file.path), 'utf8').catch(() => null)
+          if (html === null) return
+          const fresh = { size: file.bytes, modified: file.modified ?? 0, base, record: parsePostPage(html, site) }
+          cache.set(file.path, fresh)
+          records[i + j] = fresh.record
+          dirty = true
+          return
+        }
+        records[i + j] = entry.record
+      })
+    )
+  if (dirty) postCache.changed(root)
+  // In file order, as before; copies, so a caller changing a post doesn't change the cache.
+  files.forEach((file, index) => {
+    const record = records[index]
+    if (record) add({ record: structuredClone(record), file: file.path, live: true, formerUrls: [] })
+  })
   try {
     for (const name of await readdir(join(root, DRAFTS_DIR))) {
       if (!name.endsWith('.html')) continue

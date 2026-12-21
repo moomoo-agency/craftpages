@@ -148,7 +148,15 @@ export default function FormsView({ workspace, onEditPage, focusPath }: Props): 
           setPlacing(null)
           setStatus({
             kind: 'success',
-            text: t('forms.inserted', { form: placing.title, page: result.path })
+            text:
+              t('forms.inserted', { form: placing.title, page: result.path }) +
+              (result.shared
+                ? ' ' +
+                  t('forms.sharedPlaced', { count: result.shared.pages, part: result.shared.part }) +
+                  (result.shared.skipped.length
+                    ? ' ' + t('forms.sharedSkipped', { count: result.shared.skipped.length })
+                    : '')
+                : '')
           })
           await loadList(domain)
         }}
@@ -458,7 +466,7 @@ export default function FormsView({ workspace, onEditPage, focusPath }: Props): 
                   {t('forms.mismatch', { domain, site: project.siteDomain })}
                 </Notice>
               )}
-              {isStagingDomain(domain) && <Explainer>{t('forms.staging', { domain })}</Explainer>}
+              {isStagingDomain(domain) && <Explainer fixed>{t('forms.staging', { domain })}</Explainer>}
             </>
           )}
         </Section>

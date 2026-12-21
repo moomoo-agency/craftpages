@@ -95,6 +95,7 @@ export default {
   alsoEditing: 'Also open on {names}. Save often and sync, so your edits don’t collide.',
   openThere: 'Open on {device} right now',
   getButton: 'From another computer…',
+  getHint: 'Download a project you synced on another computer',
   getIntro:
     'Get a project that another computer syncs: choose where its sync data is, then download it into an empty folder here.',
   find: 'Find projects',

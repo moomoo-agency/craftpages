@@ -79,6 +79,11 @@ with the site's styles. Submissions are off in previews.
 - **Copy snippet**: paste it yourself.
 - In a blog post, use the **Form** block.
 
+**A form in a shared part.** If you place the form inside a part that repeats on many pages
+(a footer, a popup in the footer, a sidebar), it goes to every page with the same element, in
+one save. Pages where that element is different, or that have unsaved edits, are left out and
+listed, so you can place the form there yourself.
+
 Nothing is written until you insert, and each insert can be undone like any save.
 
 ## Forms on this site

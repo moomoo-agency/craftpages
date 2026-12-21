@@ -1,4 +1,5 @@
 import { createHash } from 'crypto'
+import { safeDecodeURI } from './site-paths'
 import { readFile, stat } from 'fs/promises'
 import { extname, posix } from 'path'
 import { hasDraft } from './drafts'
@@ -60,7 +61,7 @@ export async function pageAssets(root: string, path: string): Promise<string[]> 
     const clean = url.split(/[?#]/)[0]
     const absolute = clean.startsWith('/') ? clean : posix.join(posix.dirname('/' + path), clean)
     try {
-      found.push(decodeURI(posix.normalize(absolute)).replace(/^\/+/, ''))
+      found.push(safeDecodeURI(posix.normalize(absolute)).replace(/^\/+/, ''))
     } catch {
       // A malformed URL: not a file of the site.
     }

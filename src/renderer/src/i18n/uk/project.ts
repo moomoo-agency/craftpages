@@ -8,7 +8,7 @@ const messages: Translation['project'] = {
   siteDescription: 'Зберігаються разом із сайтом у {path}.',
   siteName: 'Назва сайту',
   baseUrl: 'Базовий URL',
-  baseUrlHint: 'Для канонічних посилань, карти сайту та RSS.',
+  baseUrlHint: 'Необов’язково. Адреса сайту, напр. https://example.com. Потрібна для канонічних посилань, карти сайту, RSS і превʼю посилань.',
   language: 'Мова',
   languageHint: 'Код мови, напр. en, en-US, it, uk.',
   images: 'Зображення',

@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from 'fs/promises'
+import { mkdir, readFile, stat, writeFile } from 'fs/promises'
+import { diskCache } from './disk-cache'
 import { join } from 'path'
 import { parse } from 'parse5'
 import { attr, children, find, isElement, textContent, walk, type Element } from './html/dom'
@@ -152,16 +153,35 @@ function scorePage(
   return { post, list }
 }
 
+const scoreCache = diskCache<{
+  size: number
+  modified: number
+  title: string
+  post: TemplateCandidate
+  list: TemplateCandidate
+}>('blog-candidates')
+
 export async function blogSetup(workspace: Workspace): Promise<BlogSetup> {
   const posts: TemplateCandidate[] = []
   const lists: TemplateCandidate[] = []
+  // Scores kept by page size and date: a large site isn't parsed again on every visit.
+  const cache = await scoreCache.entries(workspace.root)
+  let dirty = false
   for (const page of workspace.pages) {
     if (page.path === '404.html') continue
-    const html = await readFile(join(workspace.root, page.path), 'utf8')
-    const { post, list } = scorePage(page.path, page.title, html)
-    if (post.score >= 3) posts.push(post)
-    if (list.score >= 3) lists.push(list)
+    const info = await stat(join(workspace.root, page.path)).catch(() => null)
+    if (!info) continue
+    let entry = cache.get(page.path)
+    if (!entry || entry.size !== info.size || entry.modified !== info.mtimeMs || entry.title !== page.title) {
+      const html = await readFile(join(workspace.root, page.path), 'utf8')
+      entry = { size: info.size, modified: info.mtimeMs, title: page.title, ...scorePage(page.path, page.title, html) }
+      cache.set(page.path, entry)
+      dirty = true
+    }
+    if (entry.post.score >= 3) posts.push(entry.post)
+    if (entry.list.score >= 3) lists.push(entry.list)
   }
+  if (dirty) scoreCache.changed(workspace.root)
   const byScore = (a: TemplateCandidate, b: TemplateCandidate): number => b.score - a.score
   return {
     templates: await readTemplates(workspace.root),

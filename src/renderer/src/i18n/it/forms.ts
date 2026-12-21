@@ -172,6 +172,8 @@ const messages: Translation['forms'] = {
     'Questo usa il tuo ultimo sito libero: da quel momento i moduli di questo account si caricano solo su {domain}. Continuare?',
   confirmYes: 'Continua',
   inserted: '“{form}” è stato aggiunto a {page}.',
+  sharedPlaced: { one: 'Si trova nella parte condivisa {part}, quindi è stato messo anche su {count} altra pagina con quella parte.', other: 'Si trova nella parte condivisa {part}, quindi è stato messo anche su altre {count} pagine con quella parte.' },
+  sharedSkipped: { one: '{count} pagina ha un’altra versione di questa parte (o modifiche non salvate): metti il modulo anche lì.', other: '{count} pagine hanno un’altra versione di questa parte (o modifiche non salvate): metti il modulo anche lì.' },
   onSiteTitle: 'Moduli su questo sito',
   onSiteHint: 'Tutti gli embed di CraftForms nelle pagine del sito, anche quelli incollati a mano.',
   onSiteEmpty: 'Ancora nessun modulo nelle pagine del sito.',

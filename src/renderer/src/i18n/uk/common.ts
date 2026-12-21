@@ -2,6 +2,8 @@ import type { Translation } from '../types'
 
 const messages: Translation['common'] = {
   stampOn: 'Увімкнено',
+  explainerFold: 'Зрозуміло',
+  explainerShow: 'Докладніше',
   stampOff: 'Вимкнено',
   stampSetup: 'Треба налаштувати',
   stampImprove: 'Покращити',

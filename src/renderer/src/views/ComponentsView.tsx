@@ -1,28 +1,59 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Explainer, Notice } from '../components/Field'
 import { errorMessage } from '../lib/api'
 import { useT } from '../i18n'
 import { languageName } from '../../../shared/languages'
 import { componentName } from '../lib/components'
-import type { ComponentGroup, Workspace } from '../../../shared/types'
+import type { ComponentGroup, ComponentVariant, PageEntry, Workspace } from '../../../shared/types'
 
 /** The scan keeps the first 120 characters of the block's text. */
 const PREVIEW_LENGTH = 120
 
+/** A variant with more pages than this starts folded, with a search box. */
+const OPEN_UP_TO = 8
+
+/**
+ * The last scan, per workspace scan: coming back from a page (unchanged site) shows it at once.
+ * Any change to the files gives a new workspace object, so a stale list is never shown.
+ */
+let lastScan: { workspace: Workspace; groups: ComponentGroup[] } | null = null
+
 interface Props {
   workspace: Workspace | null
+  /** The part (and page) opened last: shown open and scrolled to on the way back. */
+  focus?: { id: string; page: string } | null
   onEditPage: (path: string, focusComponent?: string) => void
 }
 
-export default function ComponentsView({ workspace, onEditPage }: Props): React.JSX.Element {
+export default function ComponentsView({ workspace, focus, onEditPage }: Props): React.JSX.Element {
   const t = useT()
-  const [groups, setGroups] = useState<ComponentGroup[] | null>(null)
+  const cached = lastScan && lastScan.workspace === workspace ? lastScan.groups : null
+  const [groups, setGroups] = useState<ComponentGroup[] | null>(cached)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!workspace) return
-    window.api.scanComponents().then(setGroups, (e) => setError(errorMessage(e)))
+    const scan =
+      lastScan?.workspace === workspace ? Promise.resolve(lastScan.groups) : window.api.scanComponents()
+    scan.then(
+      (found) => {
+        lastScan = { workspace, groups: found }
+        setGroups(found)
+      },
+      (e) => setError(errorMessage(e))
+    )
   }, [workspace])
+
+  const titles = useMemo(
+    () => new Map((workspace?.pages ?? []).map((page: PageEntry) => [page.path, page.title])),
+    [workspace]
+  )
+
+  // Back from a page: the part it was opened from comes into view.
+  const focused = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (groups && focus) focused.current?.scrollIntoView({ block: 'start' })
+  }, [groups, focus])
 
   if (!workspace) {
     return (
@@ -61,7 +92,8 @@ export default function ComponentsView({ workspace, onEditPage }: Props): React.
         return (
           <article
             key={group.id}
-            className="component-card"
+            ref={focus?.id === group.id ? focused : undefined}
+            className={focus?.id === group.id ? 'component-card component-card--focus' : 'component-card'}
             aria-labelledby={`component-${group.id}`}
           >
             <header className="component-card__head">
@@ -104,35 +136,87 @@ export default function ComponentsView({ workspace, onEditPage }: Props): React.
 
             <div className="component-card__usage">
               {group.variants.map((variant, index) => (
-                <div
+                <VariantPages
                   key={variant.hash}
-                  className="component-card__variant"
-                  role={varied ? 'group' : undefined}
-                  aria-label={varied ? t('components.variant', { n: index + 1 }) : undefined}
-                >
-                  <span className="component-card__label">
-                    {varied
+                  variant={variant}
+                  label={
+                    varied
                       ? `${t('components.variant', { n: index + 1 })} · ${t('common.pages', { count: variant.pages.length })}`
-                      : `${t('components.usedOn')} ${t('common.pages', { count: variant.pages.length })}`}
-                  </span>
-                  <div className="component-card__pages">
-                    {variant.pages.map((page) => (
-                      <button
-                        key={page}
-                        className="chip"
-                        title={t('components.openPage', { page })}
-                        onClick={() => onEditPage(page, group.id)}
-                      >
-                        {page}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                      : `${t('components.usedOn')} ${t('common.pages', { count: variant.pages.length })}`
+                  }
+                  titles={titles}
+                  openAtStart={variant.pages.length <= OPEN_UP_TO || (focus?.id === group.id && variant.pages.includes(focus.page))}
+                  lastPage={focus?.id === group.id ? focus.page : undefined}
+                  onOpen={(page) => onEditPage(page, group.id)}
+                />
               ))}
             </div>
           </article>
         )
       })}
     </div>
+  )
+}
+
+/** One variant's pages: folded when long, with a search by title or address. */
+function VariantPages({
+  variant,
+  label,
+  titles,
+  openAtStart,
+  lastPage,
+  onOpen
+}: {
+  variant: ComponentVariant
+  label: string
+  titles: Map<string, string>
+  openAtStart: boolean
+  lastPage?: string
+  onOpen: (page: string) => void
+}): React.JSX.Element {
+  const t = useT()
+  const [open, setOpen] = useState(openAtStart)
+  const [query, setQuery] = useState('')
+  const long = variant.pages.length > OPEN_UP_TO
+  const needle = query.trim().toLowerCase()
+  const shown = needle
+    ? variant.pages.filter((page) => page.toLowerCase().includes(needle) || (titles.get(page) ?? '').toLowerCase().includes(needle))
+    : variant.pages
+  return (
+    <details className="component-card__variant" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="component-card__label">{label}</summary>
+      {open && (
+        <>
+          {long && (
+            <input
+              type="search"
+              className="component-card__search"
+              placeholder={t('components.searchPages')}
+              aria-label={t('components.searchPages')}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          )}
+          <ul className="component-card__pages">
+            {shown.map((page) => {
+              const title = titles.get(page)
+              return (
+                <li key={page}>
+                  <button
+                    className={page === lastPage ? 'component-page component-page--last' : 'component-page'}
+                    title={t('components.openPage', { page })}
+                    onClick={() => onOpen(page)}
+                  >
+                    <span className="component-page__title">{title || page}</span>
+                    {title && <span className="component-page__path mono">{page}</span>}
+                  </button>
+                </li>
+              )
+            })}
+            {shown.length === 0 && <li className="muted small">{t('components.noPagesFound')}</li>}
+          </ul>
+        </>
+      )}
+    </details>
   )
 }

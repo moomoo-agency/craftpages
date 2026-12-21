@@ -1,4 +1,5 @@
 import { readFile } from 'fs/promises'
+import { safeDecodeURI } from './site-paths'
 import { basename, extname, join, posix } from 'path'
 import sharp from 'sharp'
 import { hasDraft } from './drafts'
@@ -38,7 +39,29 @@ const RASTER = new Set(['.jpg', '.jpeg', '.png', '.webp'])
 /** Names browsers and crawlers request by convention: never renamed. */
 const WELL_KNOWN = /^(favicon|apple-touch-icon)[^/]*$/i
 const REFERENCING = new Set(['.html', '.htm', '.css', '.webmanifest', '.json', '.xml'])
-const IMAGE_TOKEN = /[^"'()\s,<>]+\.(?:jpe?g|png|gif|webp|avif|svg|ico)(?:[?#][^"'()\s,<>]*)?/gi
+/** An image extension, with the query or hash after it. */
+const IMAGE_EXT = /\.(?:jpe?g|png|gif|webp|avif|svg|ico)(?:[?#][^"'()\s,<>]*)?/gi
+const TOKEN_STOP = /["'()\s,<>]/
+
+/**
+ * Image URLs in a text: each run of URL characters up to its last image extension.
+ * Found from the extensions backwards, so it stays linear on long unbroken runs (inline
+ * base64 fonts, minified code); a regex that starts at every character backtracks for minutes.
+ */
+export function imageTokens(text: string): { index: number; token: string }[] {
+  const out: { index: number; token: string }[] = []
+  for (const match of text.matchAll(IMAGE_EXT)) {
+    let start = match.index
+    while (start > 0 && !TOKEN_STOP.test(text[start - 1]) && match.index - start < 2048) start--
+    if (start === match.index) continue
+    const token = text.slice(start, match.index + match[0].length)
+    const last = out[out.length - 1]
+    // Two extensions in one run (a.jpg.png): one token up to the last, like a greedy match.
+    if (last && last.index === start) out[out.length - 1] = { index: start, token }
+    else out.push({ index: start, token })
+  }
+  return out
+}
 
 const dimensions = new Map<string, { key: string; width: number; height: number }>()
 
@@ -59,7 +82,7 @@ function resolveToken(token: string, file: string, site: SiteSettings): string |
   if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(value)) return null
   const absolute = value.startsWith('/') ? value : posix.join(posix.dirname('/' + file), value)
   try {
-    return decodeURI(posix.normalize(absolute)).replace(/^\/+/, '')
+    return safeDecodeURI(posix.normalize(absolute)).replace(/^\/+/, '')
   } catch {
     return null
   }
@@ -86,15 +109,15 @@ function findReferences(
 ): Reference[] {
   const refs: Reference[] = []
   for (const { path, text } of texts) {
-    for (const match of text.matchAll(IMAGE_TOKEN)) {
-      const target = resolveToken(match[0], path, site)
+    for (const match of imageTokens(text)) {
+      const target = resolveToken(match.token, path, site)
       if (target && images.has(target)) {
         refs.push({
           file: path,
           start: match.index,
-          end: match.index + match[0].length,
+          end: match.index + match.token.length,
           target,
-          token: match[0]
+          token: match.token
         })
       }
     }
@@ -188,12 +211,22 @@ export async function listImages(root: string, origin: string): Promise<ImageEnt
   const images = files.filter((file) => IMAGE_EXTENSIONS.has(extname(file.path).toLowerCase()))
   const texts = await textFiles(root, files)
   const refs = findReferences(texts, new Set(images.map((i) => i.path)), site)
+  // Counted from the <img> tags alone: parsing every page is slow on large sites.
   const unsized = new Map<string, number>()
   for (const { path, text } of texts) {
-    if (!/\.html?$/.test(path) || !/<img\b/i.test(text)) continue
-    unsizedImages(path, text, site, (_element, target) =>
-      unsized.set(target, (unsized.get(target) ?? 0) + 1)
-    )
+    if (!/\.html?$/.test(path)) continue
+    for (const [tag] of text.matchAll(/<img\b[^>]*>/gi)) {
+      if (/\s(width|height)\s*=/i.test(tag)) continue
+      const src = /\ssrc\s*=\s*(["']?)([^"'\s>]+)\1/i.exec(tag)?.[2]
+      const target = src ? resolveToken(src, path, site) : null
+      if (target) unsized.set(target, (unsized.get(target) ?? 0) + 1)
+    }
+  }
+  const usedBy = new Map<string, Set<string>>()
+  for (const ref of refs) {
+    const pages = usedBy.get(ref.target) ?? new Set<string>()
+    pages.add(ref.file)
+    usedBy.set(ref.target, pages)
   }
   return Promise.all(
     images.map(async (file): Promise<ImageEntry> => {
@@ -204,7 +237,7 @@ export async function listImages(root: string, origin: string): Promise<ImageEnt
         bytes: file.bytes,
         width: size.width,
         height: size.height,
-        usedIn: [...new Set(refs.filter((ref) => ref.target === file.path).map((ref) => ref.file))],
+        usedIn: [...(usedBy.get(file.path) ?? [])],
         // Vector images may have no intrinsic size; nothing to write then.
         unsized: size.width && size.height ? (unsized.get(file.path) ?? 0) : 0
       }

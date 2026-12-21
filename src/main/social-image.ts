@@ -1,4 +1,5 @@
 import { mkdir, readFile, stat, writeFile } from 'fs/promises'
+import { safeDecodeURI } from './site-paths'
 import { basename, extname, join } from 'path'
 import sharp from 'sharp'
 import type { FileWrite } from './history'
@@ -75,7 +76,7 @@ export class SocialImages {
   ): Promise<SocialImage | null> {
     if (!src) return null
     if (!src.startsWith('/') || this.dryRun) return { src }
-    const path = decodeURI(src.slice(1).split(/[?#]/)[0])
+    const path = safeDecodeURI(src.slice(1).split(/[?#]/)[0])
     const source = await this.source(path)
     if (!source) return { src }
     const ratio = source.width / source.height

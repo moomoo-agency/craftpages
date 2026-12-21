@@ -9,6 +9,7 @@ export default {
   viewComponents: 'Shared parts',
   viewMedia: 'Media',
   viewSeo: 'SEO',
+  viewTasks: 'Tasks',
   viewSearch: 'Site search',
   viewConsent: 'Tracking & consent',
   viewForms: 'Forms',
@@ -69,6 +70,7 @@ export default {
   // Projects
   projects: 'Projects',
   addProject: 'Add project…',
+  addProjectMore: 'More ways to add a project',
   searchProjects: 'Search recent projects',
   noMatch: 'No project matches “{query}”.',
   noRecent: 'No recent projects yet. Add a site folder to start.',

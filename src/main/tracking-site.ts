@@ -1,3 +1,5 @@
+import { siteMemo } from './disk-cache'
+import { detach } from './html/pages'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { hasDraft } from './drafts'
@@ -247,6 +249,11 @@ function readPage(path: string, source: string): Page {
       page.byHand.add(signature.id as TrackingKind)
     return false
   })
+  // Only these elements are used later: the rest of the parsed page can go.
+  detach(page.head)
+  detach(page.loader)
+  detach(page.excluded)
+  page.tags.forEach((elements) => elements.forEach(detach))
   return page
 }
 
@@ -353,7 +360,11 @@ function configs(pages: Page[]): Map<string, Config> {
   return out
 }
 
-export async function trackingState(root: string): Promise<TrackingState> {
+export function trackingState(root: string): Promise<TrackingState> {
+  return siteMemo('tracking', root, () => readTrackingState(root))
+}
+
+async function readTrackingState(root: string): Promise<TrackingState> {
   const pages = await readPages(root)
   const current = configs(pages)
   const included = pages.filter((page) => !page.excluded)

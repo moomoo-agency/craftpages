@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Explainer, Notice, Section } from '../components/Field'
 import { Pagination } from '../components/ListControls'
+import RemoteMediaPanel from '../components/RemoteMediaPanel'
 import { useFilteredList } from '../lib/list'
 import { errorMessage, formatBytes } from '../lib/api'
 import { translate, useT, type Key } from '../i18n'
@@ -226,6 +227,7 @@ export default function MediaView({ workspace, onEditPage }: Props): React.JSX.E
 
   return (
     <div className="media">
+      <RemoteMediaPanel workspace={workspace} onChanged={reload} />
       <Section
         title={t('media.title')}
         description={

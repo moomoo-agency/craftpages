@@ -23,6 +23,8 @@ import consent from './consent'
 import tracking from './tracking'
 import tools from './tools'
 import collections from './collections'
+import wordpress from './wordpress'
+import tasks from './tasks'
 
 export const en = {
   common,
@@ -49,7 +51,9 @@ export const en = {
   consent,
   tracking,
   tools,
-  collections
+  collections,
+  wordpress,
+  tasks
 }
 
 export type Catalog = typeof en

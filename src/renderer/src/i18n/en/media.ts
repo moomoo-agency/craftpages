@@ -3,6 +3,22 @@ import type { Msg } from '../types'
 /** The media library and the image picker. */
 export default {
   title: 'Images',
+  remoteHeading: 'Files still on other sites',
+  remoteIntro: 'The pages load these files from other websites. Download them into the site, so it doesn’t depend on those sites. Large downloads go in batches of 25: stop any time and resume later.',
+  remoteFiles: { one: '{n} file', other: '{n} files' } satisfies Msg,
+  remoteUses: { one: 'used once', other: 'used {n} times' } satisfies Msg,
+  remoteDownload: 'Download',
+  remoteResume: 'Resume download',
+  remoteRetry: 'Try the failed ones again',
+  remoteStop: 'Stop',
+  remoteProgressLabel: 'Download from {host}',
+  remoteProgress: '{done} of {total} files ({percent}%)',
+  remoteRewriting: 'Pointing the pages at the saved files…',
+  remoteFailed: { one: '{count} failed', other: '{count} failed' } satisfies Msg,
+  remoteFailedList: { one: '{count} file could not be downloaded', other: '{count} files could not be downloaded' } satisfies Msg,
+  remoteFinished: { one: 'Saved in the site. {count} file now points at the copies.', other: 'Saved in the site. {count} files now point at the copies.' } satisfies Msg,
+  remoteDrafts: { one: '{count} page with unsaved edits was left out: save it and download again.', other: '{count} pages with unsaved edits were left out: save them and download again.' } satisfies Msg,
+  remoteStopped: 'Stopped. What was downloaded is kept and linked. Resume any time.',
   summary: {
     one: '{count} image, {size} in total.',
     other: '{count} images, {size} in total.'

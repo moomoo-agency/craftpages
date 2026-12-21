@@ -39,7 +39,7 @@ export default function FaviconSection({
   return (
     <Section
       title={t('tools.iconTitle')}
-      state={state.icon ? (state.missing.length && state.ours ? 'improve' : 'done') : 'setup'}
+      state={state.icon ? (state.missing.length && state.ours ? 'improve' : 'done') : 'improve'}
       description={
         state.icon
           ? t(state.ours ? 'tools.iconOurs' : 'tools.iconTheirs', { icon: state.icon })

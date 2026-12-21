@@ -9,7 +9,7 @@ export default {
   siteDescription: 'Stored with the site in {path}.',
   siteName: 'Site name',
   baseUrl: 'Base URL',
-  baseUrlHint: 'Used for canonical links, the sitemap and RSS.',
+  baseUrlHint: 'Optional. Your site’s address, e.g. https://example.com. Used for canonical links, the sitemap, RSS and link previews.',
   language: 'Language',
   languageHint: 'Language code, e.g. en, en-US, it, uk.',
   images: 'Images',

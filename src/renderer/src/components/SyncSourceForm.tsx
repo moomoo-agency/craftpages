@@ -90,7 +90,7 @@ export default function SyncSourceForm({
       </div>
 
       {choosing && (
-        <Explainer>
+        <Explainer id={`sync.setup.${value.mode}`}>
           {t(value.mode === 'cloudflare' ? 'sync.setupCloudflare' : 'sync.setupServer')}
         </Explainer>
       )}

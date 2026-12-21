@@ -1,3 +1,4 @@
+import { lazyPage } from './html/pages'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { writeFiles, type FileWrite } from './history'
@@ -423,8 +424,8 @@ async function allPages(root: string): Promise<Page[]> {
   const files = await pageFiles(root)
   return Promise.all(
     files.map(async (file) => {
-      const source = await readFile(join(root, file.path), 'utf8')
-      return { path: file.path, source, document: parseWithLocations(source) }
+      // Parsed when used, only the last few kept: a large site has hundreds of pages.
+      return lazyPage(file.path, await readFile(join(root, file.path), 'utf8'))
     })
   )
 }

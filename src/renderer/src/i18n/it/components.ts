@@ -13,6 +13,8 @@ const messages: Translation['components'] = {
   variants: { one: '{count} variante', other: '{count} varianti' },
   variant: 'Variante {n}',
   openPage: 'Apri {page} nell’editor',
+  searchPages: 'Cerca queste pagine per titolo o indirizzo',
+  noPagesFound: 'Nessuna pagina corrisponde.',
   textLabel: 'Testo in questa parte',
   noText: 'Nessun testo: solo immagini, icone o link senza parole.',
   usedOn: 'Presente in',

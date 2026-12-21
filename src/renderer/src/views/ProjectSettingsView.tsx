@@ -233,7 +233,6 @@ export default function ProjectSettingsView({
     <SectionPage className="settings">
       <Section
         title={t('project.site')}
-        state={savedSite && !savedSite.baseUrl ? 'setup' : undefined}
         description={t.rich('project.siteDescription', {
           path: <code>{`${workspace.folder}/.sitecms/site.json`}</code>
         })}
@@ -376,7 +375,6 @@ export default function ProjectSettingsView({
       {site && connections && (
         <Section
           title={t('project.deploy')}
-          state={!site.deploy.connection || !chosen ? 'setup' : undefined}
           description={t.rich('project.deployDescription', {
             settings: (
               <button className="link" onClick={onOpenAppSettings}>

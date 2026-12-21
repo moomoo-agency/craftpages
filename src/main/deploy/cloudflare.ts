@@ -4,6 +4,7 @@ import { createHash } from 'crypto'
 import { readFile, writeFile, mkdir } from 'fs/promises'
 import { extname, join } from 'path'
 import { APP_DIR } from '../settings'
+import { diskCache } from '../disk-cache'
 import { contentType } from '../preview/server'
 import { listFiles, type FileEntry } from '../workspace'
 import { excluder } from './exclude'
@@ -324,11 +325,13 @@ const hashOf = (content: Buffer, path: string, server: boolean): string =>
  * Hashes of folder files while their size and modification time stay the same: the
  * Publish screen and the sidebar ask often, and most files never change.
  */
-const hashCache = new Map<string, { bytes: number; modified: number; hash: string }>()
+/** Hashes by file, kept on disk: a large site isn't hashed again each time the app opens. */
+const hashCache = diskCache<{ bytes: number; modified: number; hash: string }>('publish-hashes')
 
 async function folderHash(root: string, entry: FileEntry, server: boolean): Promise<string> {
-  const key = `${server ? 's' : 'c'}\0${root}\0${entry.path}`
-  const known = hashCache.get(key)
+  const key = `${server ? 's' : 'c'}\0${entry.path}`
+  const cache = await hashCache.entries(root)
+  const known = cache.get(key)
   if (
     known &&
     entry.modified !== undefined &&
@@ -337,8 +340,10 @@ async function folderHash(root: string, entry: FileEntry, server: boolean): Prom
   )
     return known.hash
   const hash = hashOf(await readFile(join(root, entry.path)), entry.path, server)
-  if (entry.modified !== undefined)
-    hashCache.set(key, { bytes: entry.bytes, modified: entry.modified, hash })
+  if (entry.modified !== undefined) {
+    cache.set(key, { bytes: entry.bytes, modified: entry.modified, hash })
+    hashCache.changed(root)
+  }
   return hash
 }
 

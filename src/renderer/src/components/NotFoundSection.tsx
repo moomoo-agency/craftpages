@@ -50,7 +50,7 @@ export default function NotFoundSection({
   return (
     <Section
       title={t('tools.notFoundTitle')}
-      state={state.exists ? (state.serverReady ? 'done' : 'setup') : 'setup'}
+      state={state.exists ? (state.serverReady ? 'done' : 'improve') : 'off'}
       description={
         state.exists
           ? t('tools.notFoundExists', { title: state.title || '404.html' })

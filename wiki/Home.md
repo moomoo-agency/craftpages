@@ -14,6 +14,11 @@ FTP / SFTP.
    statichost.eu).
 4. [[Publishing]]: publish, faster pages (Speed), publish history and rolling back.
 
+## Coming from WordPress
+
+[[Moving from WordPress]]: export the site with the CraftPages Export plugin and open the zip.
+Pages keep their design, posts become the blog, custom post types become collections.
+
 ## More
 
 - [[Writing a blog]]: posts and post lists in your site's own design.
@@ -31,6 +36,7 @@ FTP / SFTP.
 - [[Working with others]]: several people, computers or tools publishing one site.
 - [[Sync between computers]]: one project on several computers.
 - [[Upgrading]]: how new versions arrive.
+- Tasks (sidebar → Content → Tasks): a to-do list per project; imports add their steps to it.
 - [[Connect an AI]]: let Claude, Codex, Cursor or another MCP client propose template changes.
 - [[Building from source]]: development, packaging and releases.
 - [[Troubleshooting]]

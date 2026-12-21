@@ -123,15 +123,17 @@
   height: 100%;
 }
 
-/* Content width: wide and full blocks break out of the article's text column. */
-.alignwide {
+/* Content width: wide and full blocks break out of the article's text column.
+   Not inside WordPress's own layouts (sites converted from WordPress): their theme CSS
+   places .alignwide / .alignfull already, also on headers and sections outside posts. */
+:not(.is-layout-constrained, .is-layout-flow, .wp-site-blocks) > .alignwide {
   position: relative;
   left: 50%;
   width: min(1200px, 100vw - 32px);
   max-width: none;
   transform: translateX(-50%);
 }
-.alignfull {
+:not(.is-layout-constrained, .is-layout-flow, .wp-site-blocks) > .alignfull {
   position: relative;
   left: 50%;
   width: 100vw;

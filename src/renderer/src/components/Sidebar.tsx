@@ -12,7 +12,8 @@ import {
   upload,
   plugins,
   shield,
-  grid
+  grid,
+  formatListBullets
 } from '@wordpress/icons'
 import wordmark from '../assets/brand/wordmark.svg?raw'
 import { useT, type Key } from '../i18n'
@@ -31,6 +32,7 @@ export type ViewId =
   | 'components'
   | 'media'
   | 'seo'
+  | 'tasks'
   | 'search'
   | 'consent'
   | 'forms'
@@ -56,7 +58,8 @@ const NAV_GROUPS = [
       { id: 'blog', icon: post },
       { id: 'collections', icon: grid },
       { id: 'media', icon: image },
-      { id: 'seo', icon: seen }
+      { id: 'seo', icon: seen },
+      { id: 'tasks', icon: formatListBullets }
     ]
   },
   {
@@ -82,6 +85,8 @@ interface Props {
   unsaved: number
   /** Saved files not on the live site yet; null when unknown. */
   pendingPublish: PendingPublish | null
+  /** Open tasks of the project, counted on the Tasks item. */
+  openTasks: number
   onNavigate: (view: ViewId) => void
   onOpenProjects: () => void
 }
@@ -95,6 +100,7 @@ export default function Sidebar({
   sync,
   unsaved,
   pendingPublish,
+  openTasks,
   onNavigate,
   onOpenProjects
 }: Props): React.JSX.Element {
@@ -148,6 +154,12 @@ export default function Sidebar({
                 >
                   <Icon icon={item.icon} size={20} aria-hidden="true" />
                   <span>{t(VIEW_TITLES[item.id])}</span>
+                  {item.id === 'tasks' && openTasks > 0 && (
+                    <span className="nav__count nav__count--quiet" title={t('tasks.openCount', { count: openTasks })}>
+                      <span aria-hidden="true">{openTasks}</span>
+                      <span className="visually-hidden">{t('tasks.openCount', { count: openTasks })}</span>
+                    </span>
+                  )}
                   {item.id === 'ai' && pendingProposals > 0 && (
                     <span
                       className="nav__count"

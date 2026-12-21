@@ -9,6 +9,7 @@ export const VIEW_TITLES: Record<ViewId, Key> = {
   components: 'app.viewComponents',
   media: 'app.viewMedia',
   seo: 'app.viewSeo',
+  tasks: 'app.viewTasks',
   search: 'app.viewSearch',
   consent: 'app.viewConsent',
   forms: 'app.viewForms',

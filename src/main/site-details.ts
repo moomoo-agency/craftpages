@@ -1,3 +1,5 @@
+import { diskCache } from './disk-cache'
+import { lazyPage } from './html/pages'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { hasDraft } from './drafts'
@@ -138,13 +140,9 @@ async function readPages(root: string, site: SiteSettings): Promise<Page[]> {
   for (const file of await pageFiles(root, site)) {
     const source = await readFile(join(root, file.path), 'utf8').catch(() => null)
     if (source === null) continue
-    const document = parseWithLocations(source)
-    let lang = ''
-    walk(document, (element) => {
-      if (element.tagName === 'html') lang = attr(element, 'lang') ?? ''
-      return false
-    })
-    pages.push({ path: file.path, source, document, lang: lang || site.locale })
+    // The document is parsed when used, and only the last few are kept (large sites).
+    const lang = /<html\b[^>]*\blang\s*=\s*["']?([^"'\s>]+)/i.exec(source)?.[1] ?? ''
+    pages.push(lazyPage(file.path, source, { lang: lang || site.locale }))
   }
   return pages
 }
@@ -233,23 +231,61 @@ function placesIn(page: Page, details: SiteDetails): (DetailPlace & { element: E
   return found
 }
 
+/** By page: its places and detected values, for the details and page as they were. */
+const stateCache = diskCache<{
+  size: number
+  key: string
+  places: DetailPlace[]
+  detected: Partial<SiteDetails>
+}>('site-details')
+
 export async function detailsState(root: string): Promise<DetailsState> {
   const site = await getSiteSettings(root)
   const details = detailsOf(site)
   const pages = await readPages(root, site)
-  const places = pages.flatMap((page) =>
-    placesIn(page, details).map((place): DetailPlace => ({
-      key: place.key,
-      page: place.page,
-      text: place.text,
-      marked: place.marked
-    }))
-  )
+  const cache = await stateCache.entries(root)
+  // A page is looked at again only when it, or the saved details, changed.
+  const files = new Map((await pageFiles(root, site)).map((file) => [file.path, file]))
+  const detailsKey = JSON.stringify(details)
+  const byPage = new Map<string, { places: DetailPlace[]; detected: Partial<SiteDetails> }>()
+  let dirty = false
+  for (const page of pages) {
+    const file = files.get(page.path)
+    const key = `${file?.modified ?? 0}\0${page.lang}\0${detailsKey}`
+    const cached = cache.get(page.path)
+    if (cached && cached.size === page.source.length && cached.key === key) {
+      byPage.set(page.path, cached)
+      continue
+    }
+    const entry = {
+      size: page.source.length,
+      key,
+      places: placesIn(page, details).map(
+        (place): DetailPlace => ({
+          key: place.key,
+          page: place.page,
+          text: place.text,
+          marked: place.marked
+        })
+      ),
+      detected: detectIn(page)
+    }
+    cache.set(page.path, entry)
+    byPage.set(page.path, entry)
+    dirty = true
+  }
+  if (dirty) stateCache.changed(root)
   const home = pages.find((page) => page.path === 'index.html')
+  const ordered = [...pages].sort(
+    (a, b) => Number(b.path === 'index.html') - Number(a.path === 'index.html')
+  )
   return {
     details,
-    detected: detect(pages, site),
-    places,
+    detected: mergeDetected(
+      ordered.map((page) => byPage.get(page.path)!.detected),
+      site
+    ),
+    places: pages.flatMap((page) => byPage.get(page.path)!.places),
     structuredData: home ? (ownStructuredData(home.source)?.text ?? null) : null
   }
 }
@@ -284,14 +320,11 @@ function linesOf(element: Element): string[] {
 const POSTAL_CODE =
   /\d{4} ?[A-Z]{2}(?![A-Za-z])|[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}(?![A-Za-z])|[A-Z]\d[A-Z] ?\d[A-Z]\d|\d{3} \d{2}|\d{5}-\d{4}|[A-Z]{0,2}-?\d{4,6}[A-Z]{0,2}/
 
-/** Values the site already shows: what to fill the form with. */
-function detect(pages: Page[], site: SiteSettings): Partial<SiteDetails> {
+/** Values one page shows: the first of each (the home page's win, see detailsState). */
+function detectIn(page: Page): Partial<SiteDetails> {
   const found: Partial<SiteDetails> = {}
   const socials: string[] = []
-  const ordered = [...pages].sort(
-    (a, b) => Number(b.path === 'index.html') - Number(a.path === 'index.html')
-  )
-  for (const page of ordered) {
+  {
     walk(page.document, (element) => {
       if (element.tagName === 'meta' && attr(element, 'property') === 'og:site_name') {
         const value = normalizeText(attr(element, 'content') ?? '')
@@ -337,6 +370,20 @@ function detect(pages: Page[], site: SiteSettings): Partial<SiteDetails> {
         } else if (joined) found.street = joined
       }
     })
+  }
+  if (socials.length) found.socials = socials
+  return found
+}
+
+/** What the pages show, the home page first: the first value of each detail wins. */
+function mergeDetected(parts: Partial<SiteDetails>[], site: SiteSettings): Partial<SiteDetails> {
+  const found: Partial<SiteDetails> = {}
+  const socials: string[] = []
+  for (const part of parts) {
+    for (const [key, value] of Object.entries(part) as [keyof SiteDetails, never][])
+      if (key !== 'socials' && found[key] === undefined) found[key] = value
+    for (const href of part.socials ?? [])
+      if (!socials.some((s) => profileKey(s) === profileKey(href))) socials.push(href)
   }
   if (!found.name && site.siteName) found.name = site.siteName
   if (socials.length) found.socials = socials

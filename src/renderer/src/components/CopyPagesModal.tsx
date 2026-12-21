@@ -68,7 +68,7 @@ export default function CopyPagesModal({
           <h2>{t('languages.copyTitle', { language: language.name })}</h2>
         </header>
         <div className="modal__body">
-          <Explainer>{t('languages.copyIntro', { folder: `/${language.path}` })}</Explainer>
+          <Explainer id="languages.copyIntro">{t('languages.copyIntro', { folder: `/${language.path}` })}</Explainer>
           <label className="check">
             <input
               ref={all}

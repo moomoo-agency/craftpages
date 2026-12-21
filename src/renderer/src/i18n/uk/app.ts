@@ -7,6 +7,7 @@ const messages: Translation['app'] = {
   viewComponents: 'Спільні частини',
   viewMedia: 'Медіа',
   viewSeo: 'SEO',
+  viewTasks: 'Завдання',
   viewSearch: 'Пошук на сайті',
   viewConsent: 'Аналітика і згода',
   viewForms: 'Форми',
@@ -78,6 +79,7 @@ const messages: Translation['app'] = {
 
   projects: 'Проєкти',
   addProject: 'Додати проєкт…',
+  addProjectMore: 'Інші способи додати проєкт',
   searchProjects: 'Шукати серед останніх проєктів',
   noMatch: 'Жоден проєкт не відповідає «{query}».',
   noRecent: 'Ще немає останніх проєктів. Додайте теку сайту, щоб почати.',

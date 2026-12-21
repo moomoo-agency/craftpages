@@ -256,9 +256,18 @@ export interface PageSpot {
 }
 
 /** What "Make this a working form" needs from the user before it can finish. */
+/** A form placed inside a shared part: how many other pages got it, and which didn't. */
+export interface SharedPlacement {
+  part: string
+  pages: number
+  skipped: string[]
+}
+
 export type MakeFormResult =
   | {
       done: true
+      /** Set when the form went into a shared part: placed on its other pages too. */
+      shared?: SharedPlacement | null
       formId: string
       title: string
       created: boolean
@@ -2052,11 +2061,48 @@ export type AppEvent =
   | { type: 'update'; update: UpdateState }
   /** Sync state of the open project changed (synced, someone else synced, people came and went). */
   | { type: 'sync'; status: SyncStatus }
+  /** The open project's task list changed. */
+  | { type: 'tasks'; root: string; tasks: ProjectTask[] }
+  /** A download of images from another site moved on. */
+  | { type: 'remote-media'; root: string; progress: RemoteMediaProgress }
+  | { type: 'wordpress-progress'; step: WordPressImportStep; percent: number; detail?: string }
 
 export interface Api {
   // Workspace
   pickWorkspace: () => Promise<Workspace | null>
   getWorkspace: () => Promise<Workspace | null>
+
+  // WordPress import
+  /** Asks for an export zip; null when cancelled. */
+  pickWordPressExport: () => Promise<{ zip: string; name: string; host: string } | null>
+  /** Asks where the new site folder goes (a new folder named `suggested`); null when cancelled. */
+  /** Folder picker for where new site folders go (WordPress import). */
+  chooseSitesLocation: (current?: string) => Promise<string | null>
+  defaultSitesLocation: () => Promise<string>
+  /** The full path of `name` inside `parent`, and whether a non-empty folder is already there. */
+  checkSiteFolder: (parent: string, name: string) => Promise<{ path: string; taken: boolean }>
+  /** Unpacks, opens and converts the export as a new project. */
+  importWordPress: (zip: string, parent: string, name: string) => Promise<WordPressImportReport>
+  /** The report of the open project's WordPress import, if it was one. */
+  wordpressReport: () => Promise<WordPressImportReport | null>
+
+  // Images still on another site (WordPress uploads)
+  /** Hosts the site still loads uploads from, and how far their download got. */
+  remoteMedia: () => Promise<RemoteMediaHost[]>
+  /** Starts downloading a host's files in the background (progress as events). */
+  downloadRemoteMedia: (host: string) => Promise<void>
+  /** Stops after the current batch; what is downloaded is kept and linked. */
+  stopRemoteMedia: () => Promise<void>
+
+  // Tasks (the open project's to-do list)
+  listTasks: () => Promise<ProjectTask[]>
+  /** Adds or updates one task (matched by id). */
+  saveTask: (task: ProjectTask) => Promise<ProjectTask[]>
+  deleteTask: (id: string) => Promise<ProjectTask[]>
+  /** Adds tasks the app suggests; one whose key is already in the list is left out. */
+  addTasks: (tasks: ProjectTask[]) => Promise<ProjectTask[]>
+  /** Moves a task to a new place in the list. */
+  moveTask: (id: string, to: number) => Promise<ProjectTask[]>
 
   // Settings
   getAppSettings: () => Promise<AppSettingsView>
@@ -2422,7 +2468,7 @@ export interface Api {
     position: FormPosition,
     formId: string,
     domain: string
-  ) => Promise<{ path: string; key: string; historyId: string }>
+  ) => Promise<{ path: string; key: string; historyId: string; shared: SharedPlacement | null }>
 
   // Cookie consent
   getConsent: () => Promise<ConsentState>
@@ -2513,4 +2559,131 @@ export interface Api {
   proposalPreviewUrl: (id: string, path: string) => Promise<string>
 
   onEvent: (listener: (event: AppEvent) => void) => () => void
+}
+
+// ---------- WordPress import ----------
+
+/** What the WordPress converter did with the posts. */
+export interface WordPressBlogImport {
+  posts: number
+  drafts: number
+  /** Posts left out: password-protected or private. */
+  skipped: string[]
+  layout: { post: string; list: string } | null
+  /** Parts of the layouts the importer couldn't find (the owner points them in Blog). */
+  missing: string[]
+  listPath: string
+  permalink: string
+  /** Posts whose body is kept as WordPress's rendered HTML (shortcodes, dynamic blocks). */
+  rendered: number
+}
+
+/** What the WordPress converter did with one custom post type. */
+export interface WordPressCollectionImport {
+  postType: string
+  label: string
+  collection: string | null
+  entries: number
+  page: string | null
+  entryPages: string | null
+  /** WordPress fields matched to the card's parts. */
+  matched: string[]
+  /** Fields added (not shown on the list), by label. */
+  added: string[]
+  /** Fields not imported, with the reason. */
+  skipped: { field: string; reason: string }[]
+  /** Why there is no collection, when there isn't. */
+  problem?: string
+  /** Why the entries kept their exported pages instead of generated ones. */
+  entryPagesNote?: { reason: 'unmapped'; share: number } | { reason: 'pattern' }
+}
+
+export type WordPressServerNeed = 'comments' | 'search' | 'forms' | 'ajax' | 'login' | 'shop'
+
+/** A form of the WordPress site: its name (the popup's or the heading before it) and pages. */
+export interface WordPressForm {
+  name: string
+  pages: string[]
+}
+
+/** The WordPress converter's report, kept in .sitecms/wordpress/report.json. */
+export interface WordPressImportReport {
+  root: string
+  siteName: string
+  oldAddress: string
+  pages: number
+  files: number
+  blog: WordPressBlogImport | null
+  collections: WordPressCollectionImport[]
+  /** Pages per feature that needs a server. */
+  needs: Partial<Record<WordPressServerNeed, string[]>>
+  /** The forms, each once with the pages it is on (a newsletter popup on every page). */
+  forms?: WordPressForm[]
+  /** Active plugins that need a server, by need. */
+  plugins: { name: string; need: WordPressServerNeed }[]
+  /** Images still loaded from other sites' WordPress uploads, by host. */
+  externalUploads: Record<string, number>
+  /** Addresses and files the export couldn't save. */
+  exportProblems: number
+  at: string
+}
+
+// ---------- Tasks ----------
+
+/** App views a task can lead to. */
+export type TaskView =
+  | 'pages'
+  | 'blog'
+  | 'collections'
+  | 'components'
+  | 'media'
+  | 'seo'
+  | 'search'
+  | 'consent'
+  | 'forms'
+  | 'publish'
+  | 'project'
+
+/** One item of a project's to-do list, kept in .sitecms/tasks.json. */
+export interface ProjectTask {
+  id: string
+  title: string
+  note?: string
+  done: boolean
+  createdAt: string
+  doneAt?: string
+  /** Where in the app the task is done: a button on the task opens it. */
+  action?: { view: TaskView; label: string }
+  /** Set on tasks the app adds (a WordPress import), so the same one isn't added twice. */
+  key?: string
+  /** Who added it: the owner, or the app and why (shown as a small tag). */
+  source?: 'user' | 'wordpress'
+}
+
+// ---------- Images on another site ----------
+
+export interface RemoteMediaHost {
+  host: string
+  /** Different files named on the site. */
+  files: number
+  /** Times they are named (pages, styles, collections). */
+  references: number
+  downloaded: number
+  failed: { url: string; error: string }[]
+  running: boolean
+}
+
+/** Steps of a WordPress import, in order (for the progress bar). */
+export type WordPressImportStep = 'unpack' | 'clean' | 'blog' | 'collections' | 'check' | 'open'
+
+export interface RemoteMediaProgress {
+  host: string
+  total: number
+  done: number
+  failed: number
+  stage: 'download' | 'rewrite' | 'finished' | 'stopped' | 'error'
+  /** After the rewrite: files changed, and pages left out for their unsaved edits. */
+  changedFiles?: number
+  skippedDrafts?: number
+  error?: string
 }

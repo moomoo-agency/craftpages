@@ -27,7 +27,8 @@ import { VIEW_TITLES } from './lib/views'
 import { FEATURES } from '../../shared/features'
 import type { PendingPublish } from './components/DraftBar'
 import { addressOfFile } from '../../shared/blog-urls'
-import type { DraftState, McpStatus, SaveResult, Workspace } from '../../shared/types'
+import type { DraftState, McpStatus, ProjectTask, SaveResult, Workspace } from '../../shared/types'
+import TasksView from './views/TasksView'
 
 function App(): React.JSX.Element {
   const [workspace, setWorkspace] = useState<Workspace | null>(null)
@@ -35,6 +36,10 @@ function App(): React.JSX.Element {
   /** Pages: the list or the translations grid (kept while a page is open). */
   const [pagesTab, setPagesTab] = useState<'pages' | 'translations'>('pages')
   const [editing, setEditing] = useState<{ path: string; focus?: string } | null>(null)
+  // Screens left by links inside the app (not the sidebar): the back arrow returns to the last.
+  const [trail, setTrail] = useState<{ view: ViewId; editing: typeof editing }[]>([])
+  // The shared part last opened from Shared parts, to show it again on the way back.
+  const [componentFocus, setComponentFocus] = useState<{ id: string; page: string } | null>(null)
   const [drafts, setDrafts] = useState<DraftState>({ pages: [], stale: [] })
   const [lastSave, setLastSave] = useState<SaveResult | null>(null)
   const [saving, setSaving] = useState(false)
@@ -72,6 +77,8 @@ function App(): React.JSX.Element {
     )
   }, [])
   const [projectsOpen, setProjectsOpen] = useState(false)
+  /** The open project's to-do list (the sidebar shows how many are open). */
+  const [tasks, setTasks] = useState<ProjectTask[]>([])
   const [toast, setToast] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [editorMode, setEditorMode] = useStoredState<EditorMode>('editor.mode', 'edit')
   const [viewport, setViewport] = useStoredState<Viewport>('editor.viewport', 'desktop')
@@ -114,10 +121,22 @@ function App(): React.JSX.Element {
       .then((list) => setPendingProposals(list.filter((p) => p.status === 'pending').length))
   }, [])
 
+  useEffect(() => {
+    const root = workspace?.root
+    ;(root ? window.api.listTasks() : Promise.resolve([])).then(setTasks, () => setTasks([]))
+  }, [workspace?.root])
+
   useAppEvent((event) => {
+    if (event.type === 'tasks') {
+      if (event.root === workspace?.root) setTasks(event.tasks)
+      return
+    }
     if (event.type === 'workspace') {
       setWorkspace((previous) => {
-        if (previous?.root !== event.workspace?.root) setEditing(null)
+        if (previous?.root !== event.workspace?.root) {
+          setEditing(null)
+          setTrail([])
+        }
         return event.workspace
       })
     } else if (event.type === 'scheduled') {
@@ -230,7 +249,7 @@ function App(): React.JSX.Element {
   /** A collection to open in Collections (from the page editor's right-click). */
   const [collectionFocus, setCollectionFocus] = useState<string | null>(null)
 
-  const navigate = (next: ViewId): void => {
+  const show = (next: ViewId): void => {
     if (next !== 'forms') setFormsFocus(undefined)
     setCollectionFocus(null)
     // Coming back from Publish (or going there): the live site may have just caught up.
@@ -239,10 +258,70 @@ function App(): React.JSX.Element {
     if (next !== 'pages') setEditing(null)
   }
 
+  /** A link inside the app: the screen it leaves is remembered for the back arrow. */
+  const remember = (): void => setTrail((list) => [...list, { view, editing }].slice(-30))
+  const navigate = (next: ViewId): void => {
+    if (next === view && !editing) return
+    remember()
+    show(next)
+  }
+  /** The sidebar: a fresh start, like typing an address. */
+  const navigateTop = (next: ViewId): void => {
+    setTrail([])
+    show(next)
+  }
+  const goBack = (): void => {
+    const last = trail[trail.length - 1]
+    if (!last) {
+      setEditing(null)
+      return
+    }
+    setTrail((list) => list.slice(0, -1))
+    show(last.view)
+    setEditing(last.editing)
+  }
+  const goBackRef = useRef(goBack)
+  useEffect(() => {
+    goBackRef.current = goBack
+  })
+  // ⌘[ (Ctrl+[ elsewhere) goes back, as in a browser; not while typing in a field.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== '[' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return
+      event.preventDefault()
+      goBackRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Buttons outside the views (the import report in the Projects window) ask for a view.
+  const navigateRef = useRef(navigate)
+  useEffect(() => {
+    navigateRef.current = navigate
+  })
+  useEffect(() => {
+    const onNavigate = (event: Event): void => navigateRef.current((event as CustomEvent<ViewId>).detail)
+    window.addEventListener('cp:navigate', onNavigate)
+    return () => window.removeEventListener('cp:navigate', onNavigate)
+  }, [])
+
   const editPage = (path: string, focus?: string): void => {
+    if (view === 'components' && focus) setComponentFocus({ id: focus, page: path })
+    remember()
     setView('pages')
     setEditing({ path, focus })
   }
+
+  const last = trail[trail.length - 1]
+  const lastTitle = last?.editing
+    ? workspace?.pages.find((page) => page.path === last.editing!.path)?.title || last.editing.path
+    : null
+  const backLabel = !last
+    ? t('pages.backToPages')
+    : t('pages.backTo', { view: lastTitle ?? t(VIEW_TITLES[last.view]) })
 
   const editingPage = editing
     ? workspace?.pages.find((page) => page.path === editing.path)
@@ -263,7 +342,8 @@ function App(): React.JSX.Element {
         sync={sync}
         unsaved={drafts.pages.length}
         pendingPublish={pendingPublish}
-        onNavigate={navigate}
+        openTasks={tasks.filter((task) => !task.done).length}
+        onNavigate={navigateTop}
         onOpenProjects={() => setProjectsOpen(true)}
       />
 
@@ -273,9 +353,9 @@ function App(): React.JSX.Element {
             <div className="topbar__page">
               <button
                 className="btn btn--ghost btn--icon"
-                onClick={() => setEditing(null)}
-                aria-label={t('pages.backToPages')}
-                title={t('pages.backToPages')}
+                onClick={goBack}
+                aria-label={backLabel}
+                title={backLabel}
               >
                 <Icon icon={arrowLeft} size={18} />
               </button>
@@ -292,7 +372,14 @@ function App(): React.JSX.Element {
               </div>
             </div>
           ) : (
-            <h1>{t(VIEW_TITLES[view])}</h1>
+            <div className="topbar__page">
+              {last && (
+                <button className="btn btn--ghost btn--icon" onClick={goBack} aria-label={backLabel} title={backLabel}>
+                  <Icon icon={arrowLeft} size={18} />
+                </button>
+              )}
+              <h1>{t(VIEW_TITLES[view])}</h1>
+            </div>
           )}
           <div className="topbar__right">
             {saveError && (
@@ -395,11 +482,12 @@ function App(): React.JSX.Element {
               onEditPage={(path) => editPage(path)}
             />
           )}
-          {view === 'components' && <ComponentsView workspace={workspace} onEditPage={editPage} />}
+          {view === 'components' && <ComponentsView workspace={workspace} focus={componentFocus} onEditPage={editPage} />}
           {view === 'media' && <MediaView workspace={workspace} onEditPage={editPage} />}
           {view === 'seo' && (
             <SeoView workspace={workspace} onEditPage={(path) => editPage(path)} />
           )}
+          {view === 'tasks' && <TasksView workspace={workspace} tasks={tasks} onNavigate={navigate} />}
           {view === 'search' && <SearchView key={workspace?.root} workspace={workspace} />}
           {view === 'consent' && <ConsentView key={workspace?.root} workspace={workspace} />}
           {view === 'forms' && (
@@ -462,6 +550,10 @@ function App(): React.JSX.Element {
             setEditing(null)
             setView('pages')
             setProjectsOpen(false)
+          }}
+          onOpenTasks={() => {
+            setProjectsOpen(false)
+            setView('tasks')
           }}
           onClose={() => setProjectsOpen(false)}
         />

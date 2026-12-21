@@ -187,7 +187,7 @@ export default function EntryPointer({
           <div className="pointer__prompt">
             <strong>{t('collections.pointPrompt', { field: field.label })}</strong>
           </div>
-          <Explainer>
+          <Explainer fixed>
             {t(
               field.type === 'image'
                 ? 'collections.pointHelpImage'

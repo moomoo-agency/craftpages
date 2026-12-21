@@ -1,4 +1,5 @@
 import { readFile } from 'fs/promises'
+import { safeDecodeURI } from './site-paths'
 import { posix } from 'path'
 import { readTemplates } from './blog'
 import { generatedFiles } from './blog-generate'
@@ -89,7 +90,7 @@ function retarget(href: string, page: string, s: Scope): string | null {
   }
   let pathname: string
   try {
-    pathname = decodeURI(url.pathname)
+    pathname = safeDecodeURI(url.pathname)
   } catch {
     pathname = url.pathname
   }
@@ -110,10 +111,26 @@ interface PageFix {
 
 async function scan(root: string, s: Scope): Promise<PageFix[]> {
   const fixes: PageFix[] = []
+  // A link to a layout page names its last folder or file (blog-layout, blog…), unless it is
+  // relative from inside that folder ("../"). Pages with neither aren't parsed: on a large
+  // site that is most of them.
+  const names = new Set<string>()
+  const folders: string[] = []
+  for (const address of s.addresses) {
+    const parts = address.split('/').filter(Boolean)
+    const last = parts[parts.length - 1]
+    if (!last) continue
+    names.add(last)
+    names.add(encodeURI(last))
+    folders.push(parts.join('/') + '/')
+  }
+  const mayLink = (path: string, source: string): boolean =>
+    folders.some((folder) => path.startsWith(folder)) ||
+    [...names].some((name) => source.includes(name))
   for (const file of await pageFiles(root)) {
     if (file.path.startsWith(APP_DIR) || s.skip.has(file.path)) continue
     const source = await readFile(resolveInWorkspace(root, file.path), 'utf8').catch(() => null)
-    if (source === null) continue
+    if (source === null || !mayLink(file.path, source)) continue
     const patches: Patch[] = []
     walk(parseWithLocations(source), (element) => {
       if (element.tagName !== 'a' && element.tagName !== 'area') return true

@@ -6,6 +6,7 @@ import { errorMessage } from '../lib/api'
 import { storedDomain } from '../../../shared/forms'
 import SpotWhere from './SpotWhere'
 import type {
+  SharedPlacement,
   FormPosition,
   FormsForm,
   MakeFormResult,
@@ -225,6 +226,7 @@ export default function MakeFormModal({
                   {t('forms.makeSkipped', { fields: done.skipped.join(', ') })}
                 </Notice>
               )}
+              {done.shared && <SharedNote shared={done.shared} />}
               <div className="make-form__next">
                 <strong>{t('forms.makeNextTitle')}</strong>
                 <p className="small">{t('forms.makeDoneHint')}</p>
@@ -260,9 +262,9 @@ export default function MakeFormModal({
               <span className="field__hint">{t('forms.makeDomainHint')}</span>
             </label>
           ) : need?.need === 'verify' ? (
-            <Explainer>{t('forms.makeVerify', { email: need.email })}</Explainer>
+            <Explainer fixed>{t('forms.makeVerify', { email: need.email })}</Explainer>
           ) : need?.need === 'site' ? (
-            <Explainer>
+            <Explainer fixed>
               {t('forms.makeSite')}{' '}
               <button type="button" className="link" onClick={() => window.open(need.dashboardUrl)}>
                 {t('forms.dashboard')}
@@ -279,7 +281,7 @@ export default function MakeFormModal({
             </Notice>
           ) : need?.need === 'pick' ? (
             <>
-              <Explainer>
+              <Explainer fixed>
                 {t(need.reason === 'form_limit' ? 'forms.makePickLimit' : 'forms.makePickOld')}{' '}
                 {need.reason === 'form_limit' && need.upgradeUrl && (
                   <button
@@ -477,5 +479,28 @@ export default function MakeFormModal({
         </footer>
       </form>
     </Modal>
+  )
+}
+
+/** The form went into a shared part (a footer, a popup): where else it was placed. */
+export function SharedNote({ shared }: { shared: SharedPlacement }): React.JSX.Element {
+  const t = useT()
+  return (
+    <>
+      <Notice kind="success">{t('forms.sharedPlaced', { count: shared.pages, part: shared.part })}</Notice>
+      {shared.skipped.length > 0 && (
+        <Notice kind="warning">
+          {t('forms.sharedSkipped', { count: shared.skipped.length })}
+          <details className="wp-details">
+            <summary>{t('wordpress.showPages')}</summary>
+            <ul className="mono small">
+              {shared.skipped.slice(0, 50).map((page) => (
+                <li key={page}>{page}</li>
+              ))}
+            </ul>
+          </details>
+        </Notice>
+      )}
+    </>
   )
 }

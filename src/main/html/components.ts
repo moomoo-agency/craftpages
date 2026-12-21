@@ -3,6 +3,7 @@ import { readFile, stat } from 'fs/promises'
 import { join } from 'path'
 import { parse } from 'parse5'
 import { getSiteSettings } from '../settings'
+import { diskCache } from '../disk-cache'
 import { languageOfPath } from '../../shared/languages'
 import {
   attr,
@@ -147,14 +148,19 @@ interface PageScan {
   entries: Map<string, { tag: string; fingerprint: string; preview: string; heading?: string }>
 }
 
-const scanCache = new Map<string, PageScan>()
+type PageScanEntry = PageScan['entries'] extends Map<string, infer E> ? E : never
+
+/** Scans by page, kept on disk: Shared parts opens fast on a large site after a restart. */
+const scanCache = diskCache<{ mtimeMs: number; size: number; entries: [string, PageScanEntry][] }>('shared-parts')
 
 async function scanPage(root: string, page: string): Promise<PageScan> {
   const full = join(root, page)
   const info = await stat(full)
-  const key = `${root}\0${page}`
-  const cached = scanCache.get(key)
-  if (cached && cached.mtimeMs === info.mtimeMs && cached.size === info.size) return cached
+  const cache = await scanCache.entries(root)
+  const cached = cache.get(page)
+  if (cached && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
+    return { mtimeMs: cached.mtimeMs, size: cached.size, entries: new Map(cached.entries) }
+  }
   const entries: PageScan['entries'] = new Map()
   for (const [sig, element] of pageComponents(parse(await readFile(full, 'utf8')))) {
     entries.set(sig, {
@@ -165,7 +171,8 @@ async function scanPage(root: string, page: string): Promise<PageScan> {
     })
   }
   const scan = { mtimeMs: info.mtimeMs, size: info.size, entries }
-  scanCache.set(key, scan)
+  cache.set(page, { mtimeMs: scan.mtimeMs, size: scan.size, entries: [...entries] })
+  scanCache.changed(root)
   return scan
 }
 

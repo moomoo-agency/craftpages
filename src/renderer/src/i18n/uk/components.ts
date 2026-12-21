@@ -18,6 +18,8 @@ const messages: Translation['components'] = {
   },
   variant: 'Варіант {n}',
   openPage: 'Відкрити {page} в редакторі',
+  searchPages: 'Шукати ці сторінки за назвою чи адресою',
+  noPagesFound: 'Жодна сторінка не підходить.',
   textLabel: 'Текст у цій частині',
   noText: 'Без тексту: лише зображення, іконки чи посилання без слів.',
   usedOn: 'Є на',

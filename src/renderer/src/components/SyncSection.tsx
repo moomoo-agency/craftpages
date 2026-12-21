@@ -154,7 +154,7 @@ export default function SyncSection({ status }: Props): React.JSX.Element {
           </dl>
           <ComputerName />
           {status.people.length > 0 && (
-            <Explainer>{t('sync.presenceNote', { names: namesOf(status.people) })}</Explainer>
+            <Explainer fixed>{t('sync.presenceNote', { names: namesOf(status.people) })}</Explainer>
           )}
           {status.error && (
             <div role="alert">
