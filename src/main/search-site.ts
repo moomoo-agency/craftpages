@@ -1026,8 +1026,9 @@ export async function placeIcon(
 
 /**
  * Puts the search script and icons on page designs that miss them (search turned on before
- * designs were included). They come from the home page, and an icon only when another page
- * has it at the same spot: one placed on a single page stays there.
+ * designs were included). They come from the home page. An icon placed on that page alone stays
+ * there: other pages made by hand have the same block without it. Pages made from the designs
+ * don't count, since they are the ones that lost it.
  */
 export async function searchOnDesigns(root: string): Promise<void> {
   if ((await readText(root, LOADER)) === null) return
@@ -1060,18 +1061,25 @@ export async function searchOnDesigns(root: string): Promise<void> {
     }
   }
   const shared = new Set<(typeof icons)[number]>()
+  const alone = new Set<(typeof icons)[number]>()
   for (const path of files) {
     if (shared.size === icons.length) break
     if (path === 'index.html' || !isPublished(site, path)) continue
     const source = await readText(root, path)
-    if (!source?.includes(ICON_CLASS)) continue
+    if (source === null) continue
+    const made = GENERATOR.test(source) || source.includes('<meta name="craftpages:collection"')
+    // Nothing more to learn from this page: no icon, and either made or all is known already.
+    if (!source.includes(ICON_CLASS) && (made || alone.size === icons.length)) continue
     const blocks = pageComponents(parseWithLocations(source))
     for (const icon of icons) {
       const block = blocks.get(icon.signature)
-      const there = block && follow(block, icon.path)
+      if (!block) continue
+      const there = follow(block, icon.path)
       if (there && isOurIcon(there)) shared.add(icon)
+      else if (!made) alone.add(icon)
     }
   }
+  for (const icon of icons) if (!alone.has(icon)) shared.add(icon)
 
   const patches = new Map<string, Patch[]>()
   for (const page of missing) {

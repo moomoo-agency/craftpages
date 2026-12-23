@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.2 (2026-12-23)
+
+- **The search button comes back on blogs that lost it everywhere.** 1.8.1 gave posts and entries
+  the search script again, but not the button when the home page was the only page still having it.
+
 ## 1.8.1 (2026-12-23)
 
 - **Import from WordPress: the wrong date under posts.** On themes that show no date in the post
