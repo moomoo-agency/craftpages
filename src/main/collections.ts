@@ -56,7 +56,7 @@ import { listFiles, resolveInWorkspace } from './workspace'
 import { writeSitemap } from './seo-site'
 import { businessRef } from './site-details'
 import { SCHEMA_PROPS } from '../shared/collection-schema'
-import { refreshSearch } from './search-site'
+import { refreshSearch, searchOnDesigns } from './search-site'
 import { addressOfFile, fileOfPath, normalizePath, slugify } from '../shared/blog-urls'
 import type {
   Collection,
@@ -1655,6 +1655,7 @@ export async function generateCollection(
   collection: Collection,
   gone = false
 ): Promise<CollectionGenerate> {
+  if (collection.entryPages && !gone) await searchOnDesigns(root)
   const plan = await planCollection(root, collection, gone)
   const historyId = plan.writes.length
     ? await writeFiles(root, plan.writes, `Collection: ${collection.name}`)

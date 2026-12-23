@@ -487,7 +487,9 @@ export function SharedNote({ shared }: { shared: SharedPlacement }): React.JSX.E
   const t = useT()
   return (
     <>
-      <Notice kind="success">{t('forms.sharedPlaced', { count: shared.pages, part: shared.part })}</Notice>
+      {shared.pages > 0 && (
+        <Notice kind="success">{t('forms.sharedPlaced', { count: shared.pages, part: shared.part })}</Notice>
+      )}
       {shared.skipped.length > 0 && (
         <Notice kind="warning">
           {t('forms.sharedSkipped', { count: shared.skipped.length })}

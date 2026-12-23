@@ -641,9 +641,11 @@ export async function insertForm(
     path,
     key,
     historyId,
-    shared: copies.part
-      ? { part: copies.part, pages: copies.writes.length, skipped: copies.skipped.map((s) => s.path) }
-      : null
+    // A wrapper that many pages have, but with other content in it, is not a shared part.
+    shared:
+      copies.part && (copies.writes.length > 0 || copies.skipped.length > 0)
+        ? { part: copies.part, pages: copies.writes.length, skipped: copies.skipped.map((s) => s.path) }
+        : null
   }
 }
 

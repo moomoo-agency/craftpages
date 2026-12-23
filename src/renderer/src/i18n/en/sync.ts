@@ -5,6 +5,9 @@ export default {
   title: 'Sync between computers',
   description:
     'Work on this project from several computers. Every computer gets the others’ changes, unsaved edits and publish history, and sees who has which page open.',
+  accessTitle: 'Before you sync with a client or a colleague',
+  access:
+    'Everyone who syncs a project can change all of it and publish it: there are no roles. Their computer also needs the same connection. A Cloudflare token that can publish can change every Worker in that account, and an FTP login opens every folder it can reach. So share a connection only for the site’s own Cloudflare account, or an FTP user limited to this site.',
   where: 'Keep the sync data in',
   modeCloudflare: 'Cloudflare',
   modeServer: 'FTP / SFTP server',

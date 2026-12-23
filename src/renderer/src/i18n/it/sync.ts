@@ -4,6 +4,9 @@ const messages: Translation['sync'] = {
   title: 'Sincronizzazione tra computer',
   description:
     'Lavora a questo progetto da più computer. Ognuno riceve le modifiche degli altri, le modifiche non salvate e la cronologia delle pubblicazioni, e vede chi ha aperto quale pagina.',
+  accessTitle: 'Prima di sincronizzare con un cliente o un collega',
+  access:
+    'Chi sincronizza un progetto può modificarlo tutto e pubblicarlo: non ci sono ruoli. Il suo computer ha anche bisogno della stessa connessione. Un token Cloudflare che può pubblicare può modificare ogni Worker di quell’account, e un accesso FTP apre tutte le cartelle che raggiunge. Condividi quindi una connessione solo se è dell’account Cloudflare del sito stesso, o di un utente FTP limitato a questo sito.',
   where: 'Tieni i dati di sincronizzazione in',
   modeCloudflare: 'Cloudflare',
   modeServer: 'Server FTP / SFTP',

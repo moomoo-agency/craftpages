@@ -1,6 +1,7 @@
 import { readdir, readFile, rm, writeFile } from 'fs/promises'
 import { join, posix } from 'path'
 import { parseFragment, serializeOuter } from 'parse5'
+import { readTemplates } from './blog'
 import { hasDraft } from './drafts'
 import { writeFiles, type FileWrite } from './history'
 import {
@@ -23,7 +24,7 @@ import { follow, pathFrom, resolveLocator } from './html/locator'
 import { BODY_END, BODY_START, EXCERPT_META, POST_META } from './posts'
 import { urlOfPage } from './seo-site'
 import { isPublished } from './deploy/exclude'
-import { getSiteSettings } from './settings'
+import { APP_DIR, getSiteSettings } from './settings'
 import { pageFiles } from './workspace'
 import { languageOfPath, siteForLanguage } from '../shared/languages'
 import { SEARCH_ICONS } from './search/icons'
@@ -97,10 +98,36 @@ interface Page {
 }
 
 /** Pages that get published (the index must not reveal pages kept off the site). */
-/** The site's published pages, with their documents parsed on demand. */
+/**
+ * The pages blog posts, lists and entry pages are made from. They stay off the site, but what
+ * search puts on pages must be on them too, or pages written from them lose it.
+ */
+async function designPages(root: string): Promise<(path: string) => boolean> {
+  const templates = await readTemplates(root)
+  const own = new Set([templates?.post, templates?.list])
+  const entries: string[] = []
+  const folder = join(root, APP_DIR, 'collections')
+  for (const name of await readdir(folder).catch(() => [] as string[])) {
+    if (!name.endsWith('.json')) continue
+    try {
+      const design = JSON.parse(await readFile(join(folder, name), 'utf8')).entryPages?.template
+      if (design) entries.push(design)
+    } catch {
+      // A broken file: left for the owner to fix or restore.
+    }
+  }
+  // An entry page design translated for another language sits in that language's folder.
+  return (path) =>
+    own.has(path) || entries.some((design) => path === design || path.endsWith(`/${design}`))
+}
+
+/** The site's published pages and page designs, with their documents parsed on demand. */
 async function htmlPages(root: string): Promise<Page[]> {
   const site = await getSiteSettings(root)
-  const files = (await pageFiles(root, site)).filter((file) => isPublished(site, file.path))
+  const isDesign = await designPages(root)
+  const files = (await pageFiles(root, site)).filter(
+    (file) => isPublished(site, file.path) || isDesign(file.path)
+  )
   const out: Page[] = []
   for (let i = 0; i < files.length; i += 16) {
     const batch = files.slice(i, i + 16)
@@ -793,7 +820,6 @@ async function commit(
   }
 }
 
-/** Puts the loader on every page (or updates its options) and writes the assets. */
 /** The patch that adds (or updates) the loader on a page; null when it's already right. */
 function scriptPatch(page: Page, tag: string): Patch | null | { skip: string } {
   const existing = loaderScript(page.document)
@@ -996,6 +1022,84 @@ export async function placeIcon(
     ...(enable ? await assetWrites(root) : [])
   ]
   return commit(root, writes, skipped, enable ? 'Search: added' : 'Search: icon placed')
+}
+
+/**
+ * Puts the search script and icons on page designs that miss them (search turned on before
+ * designs were included). They come from the home page, and an icon only when another page
+ * has it at the same spot: one placed on a single page stays there.
+ */
+export async function searchOnDesigns(root: string): Promise<void> {
+  if ((await readText(root, LOADER)) === null) return
+  const site = await getSiteSettings(root)
+  const isDesign = await designPages(root)
+  const files = (await pageFiles(root, site)).map((file) => file.path)
+  const missing: Page[] = []
+  for (const path of files.filter((path) => isDesign(path) && !hasDraft(path))) {
+    const source = await readText(root, path)
+    if (source === null || /craftpages-search\.js/.test(source)) continue
+    missing.push({ path, source, document: parseWithLocations(source) })
+  }
+  if (!missing.length) return
+
+  const homeSource = await readText(root, 'index.html')
+  const home = homeSource === null ? null : parseWithLocations(homeSource)
+  const script = home && loaderScript(home)
+  const tag = scriptTag(readBox(script))
+  // The home page's icons: the shared block each sits in, and the way down to it.
+  const icons: { signature: string; path: number[]; markup: string }[] = []
+  if (home) {
+    for (const [signature, block] of pageComponents(home)) {
+      walk(block, (e) => {
+        const at = e.sourceCodeLocation
+        const path = isOurIcon(e) && at ? pathFrom(block, e) : null
+        if (path && at)
+          icons.push({ signature, path, markup: homeSource!.slice(at.startOffset, at.endOffset) })
+        return true
+      })
+    }
+  }
+  const shared = new Set<(typeof icons)[number]>()
+  for (const path of files) {
+    if (shared.size === icons.length) break
+    if (path === 'index.html' || !isPublished(site, path)) continue
+    const source = await readText(root, path)
+    if (!source?.includes(ICON_CLASS)) continue
+    const blocks = pageComponents(parseWithLocations(source))
+    for (const icon of icons) {
+      const block = blocks.get(icon.signature)
+      const there = block && follow(block, icon.path)
+      if (there && isOurIcon(there)) shared.add(icon)
+    }
+  }
+
+  const patches = new Map<string, Patch[]>()
+  for (const page of missing) {
+    const patch = scriptPatch(page, tag)
+    if (!patch || 'skip' in patch) continue
+    addPatch(patches, page.path, patch)
+    const blocks = pageComponents(page.document)
+    // One icon per spot: a header and the nav inside it are both shared blocks.
+    const spots = new Set<number>()
+    for (const icon of shared) {
+      const block = blocks.get(icon.signature)
+      const holder = block && follow(block, icon.path.slice(0, -1))
+      if (!holder || hasIconIn(holder)) continue
+      const index = icon.path[icon.path.length - 1]
+      const next = children(holder)[index]?.sourceCodeLocation?.startOffset
+      // Last in its holder, else before the element now at its place.
+      const at =
+        next ??
+        (index === children(holder).length
+          ? holder.sourceCodeLocation?.endTag?.startOffset
+          : undefined)
+      if (at === undefined || spots.has(at)) continue
+      spots.add(at)
+      addPatch(patches, page.path, { start: at, end: at, text: icon.markup })
+    }
+  }
+  const writes = pageWrites(missing, patches, [])
+  if (writes.length) await writeFiles(root, writes, 'Search: added to page designs')
 }
 
 /** Gives every icon CraftPages inserted the new look. */

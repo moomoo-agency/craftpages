@@ -98,6 +98,9 @@ export default function SyncSection({ status }: Props): React.JSX.Element {
         )
       }
     >
+      <Explainer id="sync.access" title={t('sync.accessTitle')}>
+        {t('sync.access')}
+      </Explainer>
       {!status ? (
         <p className="muted">{t('common.loading')}</p>
       ) : !on ? (

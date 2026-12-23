@@ -81,7 +81,6 @@ function bodyOfEntry(entry: WpEntry, hosts: string[], homePath: string): { html:
   return { html: `<!-- wp:html -->\n${html}\n<!-- /wp:html -->`, rendered: true }
 }
 
-/** The post layout's parts, found in the exported page of one post. */
 /** An image file's name without WordPress's size suffix: photo-1024x768.jpg → photo.jpg. */
 export const imageKey = (src: string): string =>
   (src.split('?')[0].split('/').pop() ?? '').replace(/-(\d+x\d+|scaled)(?=\.[a-z0-9]+$)/gi, '').toLowerCase()
@@ -103,6 +102,20 @@ function contentByText(body: Element, entry: WpEntry): Element | null {
   return all.find((e) => !all.some((other) => other !== e && pathFrom(e, other))) ?? null
 }
 
+const POST_LISTS = ['wp-block-query', 'wp-block-post-template', 'wp-block-latest-posts', 'related-posts']
+
+/** Whether an element belongs to a list of posts beside the post, or to another post's card. */
+function inOtherPosts(element: Element, content: Element, id: number): boolean {
+  for (let up: Element | null = element; up && isElement(up); up = up.parentNode as Element | null) {
+    if (up === content || pathFrom(up, content)) return false
+    if (hasClass(up, ...POST_LISTS)) return true
+    const other = (attr(up, 'class') ?? '').match(/(?:^|\s)post-(\d+)(?=\s|$)/)
+    if (other && Number(other[1]) !== id) return true
+  }
+  return false
+}
+
+/** The post layout's parts, found in the exported page of one post. */
 function postLayoutOf(
   source: string,
   entry: WpEntry,
@@ -124,23 +137,28 @@ function postLayoutOf(
     }
     return locatorOf(body, element)
   }
+  // "More posts" under the post has the same class names. A theme that shows no date (or no
+  // picture) in the post itself must not get the first related card's.
+  const own = (e: Element): boolean => !inOtherPosts(e, content, entry.id)
+  const findOwn = (test: (e: Element) => boolean): Element | null =>
+    findIn(body, (e) => test(e) && own(e))
   const title =
-    findIn(body, (e) => /^h[12]$/.test(e.tagName) && hasClass(e, 'wp-block-post-title', 'entry-title', 'post-title')) ??
-    findIn(body, (e) => /^h[1-3]$/.test(e.tagName) && words(textContent(e)) === words(entry.title))
-  const dateBox = findIn(body, (e) => hasClass(e, 'wp-block-post-date', 'posted-on', 'entry-date', 'post-date'))
+    findOwn((e) => /^h[12]$/.test(e.tagName) && hasClass(e, 'wp-block-post-title', 'entry-title', 'post-title')) ??
+    findOwn((e) => /^h[1-3]$/.test(e.tagName) && words(textContent(e)) === words(entry.title))
+  const dateBox = findOwn((e) => hasClass(e, 'wp-block-post-date', 'posted-on', 'entry-date', 'post-date'))
   const date =
     (dateBox && (dateBox.tagName === 'time' ? dateBox : findIn(dateBox, (e) => e.tagName === 'time'))) ??
     dateBox ??
-    findIn(body, (e) => e.tagName === 'time' && attr(e, 'datetime') !== undefined)
+    findOwn((e) => e.tagName === 'time' && attr(e, 'datetime') !== undefined)
   const imageBox =
-    findIn(body, (e) => hasClass(e, 'wp-block-post-featured-image', 'post-thumbnail', 'featured-image')) ??
-    findIn(body, (e) => e.tagName === 'img' && hasClass(e, 'wp-post-image')) ??
-    (featuredSrc ? findIn(body, (e) => e.tagName === 'img' && imageKey(attr(e, 'src') ?? '') === imageKey(featuredSrc)) : null)
-  const tags = findIn(body, (e) => hasClass(e, 'taxonomy-post_tag', 'tags-links', 'post-tags'))
-  const category = findIn(body, (e) => hasClass(e, 'taxonomy-category', 'cat-links', 'post-categories'))
+    findOwn((e) => hasClass(e, 'wp-block-post-featured-image', 'post-thumbnail', 'featured-image')) ??
+    findOwn((e) => e.tagName === 'img' && hasClass(e, 'wp-post-image')) ??
+    (featuredSrc ? findOwn((e) => e.tagName === 'img' && imageKey(attr(e, 'src') ?? '') === imageKey(featuredSrc)) : null)
+  const tags = findOwn((e) => hasClass(e, 'taxonomy-post_tag', 'tags-links', 'post-tags'))
+  const category = findOwn((e) => hasClass(e, 'taxonomy-category', 'cat-links', 'post-categories'))
   const author =
-    findIn(body, (e) => hasClass(e, 'wp-block-post-author-name', 'author-name', 'byline')) ??
-    byText(body, entry.author, content)
+    findOwn((e) => hasClass(e, 'wp-block-post-author-name', 'author-name', 'byline')) ??
+    byText(body, entry.author, content, own)
   const inContent = (e: Element | null): Element | null =>
     e && pathFrom(content, e) ? null : e
   return {
@@ -255,10 +273,15 @@ function cardsByLinks(
 }
 
 /** The innermost element showing exactly this text (an author's name), outside `skip`. */
-function byText(root: Element, text: string, skip: Element | null): Element | null {
+function byText(
+  root: Element,
+  text: string,
+  skip: Element | null,
+  accept: (e: Element) => boolean = () => true
+): Element | null {
   const want = words(text ?? '')
   if (!want) return null
-  const all = allIn(root, (e) => words(textContent(e)) === want && !(skip && pathFrom(skip, e)))
+  const all = allIn(root, (e) => words(textContent(e)) === want && !(skip && pathFrom(skip, e)) && accept(e))
   return all.find((e) => !all.some((other) => other !== e && pathFrom(e, other))) ?? null
 }
 

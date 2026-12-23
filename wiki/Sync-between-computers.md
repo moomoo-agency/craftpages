@@ -22,6 +22,20 @@ You choose, per project, in **Project settings → Sync between computers**:
 Tokens, passwords and the passphrase stay in each computer's keychain. Nothing is sent
 anywhere else: there's no CraftPages server in between.
 
+## Syncing with a client or a colleague
+
+Sync has no roles. Everyone who syncs a project can change every page and setting, and can
+publish. Their computer also needs the same connection as yours, and that opens more than
+this one site:
+
+- A **Cloudflare token** that can publish can change **every Worker in that account**.
+- An **FTP / SFTP login** opens every folder that user can reach.
+
+So it's safe to share a connection only when it belongs to the site alone: the client's own
+Cloudflare account, or an FTP user limited to this site's folder. Never give a client the
+token of an account that also holds your other sites. To hand a site over for good, see
+[[Working with others]].
+
 ## Getting the project on another computer
 
 1. Add the same connection there (**App settings → Deploy connections**).

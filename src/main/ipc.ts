@@ -229,6 +229,20 @@ async function afterSwitcher(root: string, result: SearchChange): Promise<Search
   return result
 }
 
+/**
+ * After the site address changed: pages the app makes carry it (canonical, og:url, structured
+ * data, feed, sitemap), so they are written again. Pages with unsaved edits wait, as always.
+ */
+async function afterAddress(root: string, before: string): Promise<void> {
+  const { baseUrl } = await settings.getSiteSettings(root)
+  if (baseUrl === before) return
+  await seoSite.moveSitemap(root, before, baseUrl)
+  for (const collection of await collections.readCollections(root))
+    await collections.generateCollection(root, collection).catch(() => null)
+  if ((await generatedFiles(root)).length) await generateBlog(root).catch(() => null)
+  await collections.afterWrite(root)
+}
+
 async function savePost(post: PostRecord): Promise<SavePostResult> {
   const root = requireRoot()
   const valid = await posts.validatePost(root, post)
@@ -468,9 +482,12 @@ export function registerIpc(appIcon: string): void {
     'projects:forget': (_event, path: string) => settings.forgetProject(path),
     'settings:site:get': () => settings.getSiteSettings(requireRoot()),
     'settings:site:save': async (_event, patch: DeepPartial<SiteSettings>) => {
-      const saved = await settings.saveSiteSettings(requireRoot(), patch)
+      const root = requireRoot()
+      const before = (await settings.getSiteSettings(root)).baseUrl
+      const saved = await settings.saveSiteSettings(root, patch)
+      await afterAddress(root, before)
       // The site name shows in the sidebar and the project switcher.
-      setWorkspace(await scanWorkspace(requireRoot()))
+      setWorkspace(await scanWorkspace(root))
       return saved
     },
 
@@ -970,10 +987,16 @@ export function registerIpc(appIcon: string): void {
     'forms:account-info': (_event, id: string) => craftforms.formsAccountInfo(id),
     'forms:disconnect': (_event, id: string) => craftforms.disconnectFormsAccount(id),
     'forms:project': () => craftforms.formsProject(requireRoot()),
-    'forms:set-project': (
+    'forms:set-project': async (
       _event,
       patch: { account?: string; domain?: string; siteAddress?: boolean }
-    ) => craftforms.setFormsProject(requireRoot(), patch),
+    ) => {
+      const root = requireRoot()
+      const before = (await settings.getSiteSettings(root)).baseUrl
+      const project = await craftforms.setFormsProject(root, patch)
+      await afterAddress(root, before)
+      return project
+    },
     'forms:list': (_event, domain?: string) => craftforms.formsList(requireRoot(), domain),
     'forms:ensure': (_event, formId: string, domain: string) =>
       craftforms.ensureFormEmbed(requireRoot(), formId, domain),

@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.8.1 (2026-12-23)
+
+- **Import from WordPress: the wrong date under posts.** On themes that show no date in the post
+  itself (Twenty Twenty-Five), the first card in "More posts" showed the date of the open post.
+  The post's date, picture, title, tags, category and author are now never taken from a list of
+  other posts. A site imported with 1.8.0 keeps the wrong date until it is imported again, or
+  until the date's place is changed in the blog layout.
+- **Import from WordPress: numbered lists stay numbered** in the text of collection entries. They
+  came over as bullets.
+- **Import from WordPress: buttons on post pages keep the theme's look.** The app's own button
+  style covered it, also in the header.
+- **The sidebar scrolls when the window is short.** With the "Version … is out" card open, some
+  sections could not be reached. The update, sync, settings and Publish now always stay in view.
+- **A new site address reaches every page the app makes.** After a change of the base URL in
+  Project settings (or of the website in Forms), collection entry pages, blog posts and lists,
+  the feed and the sitemap kept the old address in `canonical`, `og:url` and structured data
+  until each was saved again.
+- **Blog posts and collection entry pages keep the site search.** The search button and script were
+  not on the page designs, so a post or entry lost both when it was written again. The designs
+  now have them. Pages that lost them get them back at the next save of a post or entry.
+- **Sync says what access it gives.** Project settings → Sync and the wiki explain that sync has
+  no roles, and what a shared Cloudflare token or FTP login opens.
+- Adding a form no longer says "also placed on 0 more pages" when the form went only on the page you chose.
+
 ## 1.8.0 (2026-12-21)
 
 - **Import from WordPress.** **Add project ▾ → Import from WordPress…** opens the zip from the

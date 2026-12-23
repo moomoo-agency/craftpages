@@ -75,7 +75,8 @@
   flex-wrap: wrap;
   gap: 0.75em;
 }
-.wp-block-button__link {
+/* Not on sites converted from WordPress: their theme styles the buttons, in the header too. */
+:where(body:not([class*='wp-theme-'])) .wp-block-button__link {
   display: inline-block;
   padding: 0.7em 1.4em;
   border-radius: 6px;

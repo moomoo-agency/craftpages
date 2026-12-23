@@ -627,7 +627,7 @@ function toIsoDate(text: string): string {
   return Number.isNaN(date.getTime()) ? text : date.toISOString().slice(0, 10)
 }
 
-/** Rendered HTML → the long text format (blank-line paragraphs, ## headings, - lists, > quotes). */
+/** Rendered HTML → the long text format (blank-line paragraphs, ## headings, - and 1. lists, > quotes). */
 export function htmlToLongtext(html: string): string {
   const inline = (s: string): string =>
     s
@@ -636,21 +636,37 @@ export function htmlToLongtext(html: string): string {
       .replace(/\s+/g, ' ')
       .trim()
   const blocks: string[] = []
-  const re = /<(h[1-6]|p|li|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi
+  // The open lists, innermost last: a numbered one counts its items.
+  const lists: { ordered: boolean; count: number }[] = []
+  let lastList: (typeof lists)[number] | null = null
+  const track = (tag: string): void => {
+    if (tag.startsWith('</')) lists.pop()
+    else lists.push({ ordered: /^<ol\b/i.test(tag), count: 0 })
+  }
+  const re = /<\/?(?:ol|ul)\b[^>]*>|<(h[1-6]|p|li|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi
   let m: RegExpExecArray | null
   while ((m = re.exec(html))) {
+    if (!m[1]) {
+      track(m[0])
+      continue
+    }
     const tag = m[1].toLowerCase()
     const body = inline(m[2])
-    if (!body) continue
-    if (tag === 'li') blocks.push(`- ${body}`)
-    else if (tag === 'blockquote') blocks.push(`> ${body}`)
-    else if (/^h[1-2]$/.test(tag)) blocks.push(`## ${body}`)
-    else if (/^h[3-6]$/.test(tag)) blocks.push(`### ${body}`)
-    else blocks.push(body)
+    const list = tag === 'li' ? (lists[lists.length - 1] ?? null) : null
+    if (body) {
+      if (tag === 'li') {
+        const line = list?.ordered ? `${++list.count}. ${body}` : `- ${body}`
+        // Lists stay together: one line each.
+        if (list && list === lastList) blocks[blocks.length - 1] += `\n${line}`
+        else blocks.push(line)
+      } else if (tag === 'blockquote') blocks.push(`> ${body}`)
+      else if (/^h[1-2]$/.test(tag)) blocks.push(`## ${body}`)
+      else if (/^h[3-6]$/.test(tag)) blocks.push(`### ${body}`)
+      else blocks.push(body)
+      lastList = list
+    }
+    // A list inside this block was read with it.
+    for (const inner of m[2].match(/<\/?(?:ol|ul)\b[^>]*>/gi) ?? []) track(inner)
   }
-  // Lists stay together: one line each.
-  return blocks
-    .join('\n\n')
-    .replace(/(^- .*)\n\n(?=- )/gm, '$1\n')
-    .trim()
+  return blocks.join('\n\n').trim()
 }

@@ -255,6 +255,23 @@ textarea {
   border-right: 1px solid var(--border);
   padding: 0 12px 12px;
   min-height: 0;
+  /* Last resort on a very short window; normally only the section list scrolls. */
+  overflow-y: auto;
+}
+
+/* The section list gives way when the window is short or the update card is shown: it
+   scrolls, and the footer (update, sync, settings, Publish) stays in reach. */
+.sidebar > :not(.nav) {
+  flex-shrink: 0;
+}
+
+.sidebar > .nav {
+  flex: 0 1 auto;
+  min-height: 112px;
+  margin-right: -10px;
+  padding-right: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Space for the macOS traffic lights; also the window drag handle. */
@@ -266,6 +283,7 @@ textarea {
 
 .sidebar__footer {
   margin-top: auto;
+  padding-top: 8px;
 }
 
 .main {
@@ -4750,6 +4768,19 @@ div.media-card:has(.media-card__open:hover) {
 .update-card__close:hover {
   background: var(--surface-2);
   color: var(--text);
+}
+
+/* Short windows: a smaller card leaves more room for the section list. */
+@media (max-height: 760px) {
+  .update-card {
+    gap: 6px;
+    margin-bottom: 8px;
+    padding: 8px 10px;
+  }
+
+  .update-card__icon {
+    display: none;
+  }
 }
 
 .update-card progress {

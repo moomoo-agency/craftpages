@@ -4,7 +4,7 @@ import { parse } from 'parse5'
 import sharp from 'sharp'
 import { attr, find, textContent, walk, type Element } from './html/dom'
 import { pageSiteNodes } from './blog-render'
-import { writeFiles } from './history'
+import { writeFiles, type FileWrite } from './history'
 import { POST_META } from './posts'
 import { getSiteSettings } from './settings'
 import { listFiles, pageFiles } from './workspace'
@@ -639,6 +639,23 @@ export async function sitemapStatus(root: string): Promise<SitemapStatus> {
     pages: built.urls,
     upToDate: current === built.xml
   }
+}
+
+/** After the site address changed: the sitemap's addresses, and its line in robots.txt, follow. */
+export async function moveSitemap(root: string, before: string, after: string): Promise<void> {
+  const writes: FileWrite[] = []
+  const move = async (path: string, lead: RegExp): Promise<void> => {
+    const source = await readFile(join(root, path), 'utf8').catch(() => null)
+    if (source === null) return
+    const content = source.replace(lead, (all, start: string, url: string) =>
+      url.startsWith(`${before}/`) ? start + after + url.slice(before.length) : all
+    )
+    if (content !== source) writes.push({ path, content })
+  }
+  await move('sitemap.xml', /(<loc>\s*|\shref=")([^<"\s]+)/g)
+  // Without an address the line would mean nothing to search engines: it stays as it was.
+  if (after) await move('robots.txt', /^(\s*sitemap:\s*)(\S+)/gim)
+  if (writes.length) await writeFiles(root, writes, 'SEO: new site address')
 }
 
 export async function writeSitemap(root: string): Promise<{ urls: number; changed: boolean }> {

@@ -35,6 +35,7 @@ import {
 } from './posts'
 import { APP_DIR, getSiteSettings, saveSiteSettings } from './settings'
 import { isPublished, pagePattern } from './deploy/exclude'
+import { searchOnDesigns } from './search-site'
 import { listFiles, pageFiles, resolveInWorkspace } from './workspace'
 import { sizeBodyImages } from './media'
 import { SocialImages, focusOf, type SocialImage } from './social-image'
@@ -734,6 +735,7 @@ export async function generateBlog(
   now = Date.now()
 ): Promise<GenerateResult> {
   const moved = await moveLayoutsAside(root, change, now)
+  await searchOnDesigns(root)
   const ctx = await renderContext(root)
   const { site, layouts } = ctx
   const templates = await readTemplates(root)

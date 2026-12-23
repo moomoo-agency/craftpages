@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import {
   Icon,
   page,
@@ -105,6 +106,11 @@ export default function Sidebar({
   onOpenProjects
 }: Props): React.JSX.Element {
   const t = useT()
+  // The list scrolls on a short window: a section opened from elsewhere comes into view.
+  const list = useRef<HTMLElement>(null)
+  useEffect(() => {
+    list.current?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' })
+  }, [view])
   return (
     <aside className="sidebar">
       <div className="sidebar__drag" />
@@ -136,7 +142,7 @@ export default function Sidebar({
         </span>
       </button>
 
-      <nav className="nav" aria-label={t('app.sections')}>
+      <nav ref={list} className="nav" aria-label={t('app.sections')}>
         {NAV_GROUPS.map((group) => {
           const items = group.items.filter((item) => item.id !== 'blog' || FEATURES.blog)
           const labelId = `nav-${group.label}`

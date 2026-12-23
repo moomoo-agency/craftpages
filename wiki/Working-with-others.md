@@ -28,7 +28,8 @@ up to how you share the folder.
 **Sync.** CraftPages can keep the project in step between computers
 itself, through your Cloudflare account or your web host: changes, unsaved edits, publish
 history, and who has which page open. Publishing with sync on publishes on top of what the
-other computers have, never over it. See [[Sync between computers]].
+other computers have, never over it. It has no roles, and each computer needs the same
+connection: read [[Sync between computers]] before you sync with a client.
 
 **Git (best for teams).** Keep the site folder in a repository on GitHub, GitLab or
 Bitbucket, including `.sitecms/`.
